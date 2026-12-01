@@ -20,7 +20,10 @@ const paths: Record<string, string[]> = {
   math: ['M5 2h14v20H5ZM8 6h8m-8 5h1m3 0h1m3 0h.01M8 15h1m3 0h1m3 0h.01M8 19h1m3 0h1m3 0h.01'],
   english: ['M12 5v16M3 3h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z'],
   politics: ['M12 3 3 8l9 5 9-5ZM5 12v7m7-3v5m7-9v7M3 22h18'],
-  computer: ['M3 4h18v13H3ZM8 22h8m-4-5v5m-3-14-3 3 3 3m6-6 3 3-3 3']
+  computer: ['M3 4h18v13H3ZM8 22h8m-4-5v5m-3-14-3 3 3 3m6-6 3 3-3 3'],
+  soundOn: ['M11 5 6 9H3v6h3l5 4Z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M18.5 6a8.5 8.5 0 0 1 0 12'],
+  soundOff: ['M11 5 6 9H3v6h3l5 4Z', 'm16 9 5 6m0-6-5 6'],
+  focus: ['M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4']
 }
 </script>
 <template>

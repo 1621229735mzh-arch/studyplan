@@ -5,7 +5,15 @@ public record TodayChecklistTask(String kind, Long id, String title, BigDecimal 
     com.kaoyan.study.learning.service.SequenceLearningService.State sequence,
     com.kaoyan.study.plan.service.TaskActivityService.Activity activity,String unitName,
     com.kaoyan.study.learning.service.ContinuationLearningService.Context continuation, BigDecimal recordedAmount,
-    com.kaoyan.study.review.dto.AutomaticReviewContext automaticReview) {
+    com.kaoyan.study.review.dto.AutomaticReviewContext automaticReview, String quest) {
+    public TodayChecklistTask withQuest(String value) {
+        return new TodayChecklistTask(kind,id,title,completionPercent,estimatedMinutes,remainingMinutes,revision,version,actionable,sequence,activity,unitName,continuation,recordedAmount,automaticReview,value);
+    }
+    public TodayChecklistTask(String kind,Long id,String title,BigDecimal completionPercent,Integer estimatedMinutes,BigDecimal remainingMinutes,String revision,Long version,boolean actionable,
+        com.kaoyan.study.learning.service.SequenceLearningService.State sequence,com.kaoyan.study.plan.service.TaskActivityService.Activity activity,String unitName,
+        com.kaoyan.study.learning.service.ContinuationLearningService.Context continuation,BigDecimal recordedAmount,com.kaoyan.study.review.dto.AutomaticReviewContext automaticReview) {
+        this(kind,id,title,completionPercent,estimatedMinutes,remainingMinutes,revision,version,actionable,sequence,activity,unitName,continuation,recordedAmount,automaticReview,null);
+    }
     public TodayChecklistTask(String kind,Long id,String title,BigDecimal completionPercent, Integer estimatedMinutes,BigDecimal remainingMinutes,String revision,Long version,boolean actionable, com.kaoyan.study.learning.service.SequenceLearningService.State sequence, com.kaoyan.study.plan.service.TaskActivityService.Activity activity,String unitName, com.kaoyan.study.learning.service.ContinuationLearningService.Context continuation,BigDecimal recordedAmount) {
         this(kind,id,title,completionPercent,estimatedMinutes,remainingMinutes,revision,version,actionable,sequence,activity,unitName,continuation,recordedAmount,null);
     }

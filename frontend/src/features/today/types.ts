@@ -39,6 +39,7 @@ export interface TodayResponse {
 }
 
 export interface TodayChecklistTask {
+  quest?: 'MAIN' | 'DAILY' | 'SIDE' | null
   automaticReview?: { streamId: number; title: string; dueDate: string | null; overdueDays: number; round: number; optional: boolean; remainingCount: number; selectionReason?: string | null; dateSource?: string | null } | null
   recordedAmount?: number | null
   continuation?: { streamId: number; title: string; position: number; referenceDate: string; carried: boolean; optional?: boolean; referenceDay?: boolean; pageRange?: { startPage: number; endPage: number } | null } | null

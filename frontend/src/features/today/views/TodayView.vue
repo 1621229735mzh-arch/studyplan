@@ -4,7 +4,6 @@ import { ElAlert, ElButton, ElDatePicker, ElDialog, ElInput, ElInputNumber, ElMe
 import { todayReadFailure } from '../readFailure'
 import { toApiError } from '@/api/http'
 import AppIcon from '@/components/AppIcon.vue'
-import ArchiveArtwork from '@/components/ArchiveArtwork.vue'
 import { formatDateTime, todayIso } from '@/composables/useFormat'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { useOfflineSnapshotStore } from '@/offline/useOfflineSnapshot'
@@ -22,6 +21,10 @@ import ContinuationBook from '../components/ContinuationBook.vue'
 import ReviewBook from '../components/ReviewBook.vue'
 import type { TodayChecklistTask, TodayResponse } from '../types'
 import { questBoard } from '../quests'
+import FinalsGuideDialog from '@/features/plan/components/FinalsGuideDialog.vue'
+import { toRomanNumeral } from '../roman'
+import { onCandleMove } from '@/composables/useCandleSheen'
+import { playBronzeTap } from '@/composables/useTactileSound'
 const session = useSessionStore()
 const catalog = useCatalogStore()
 const offline = useOfflineSnapshotStore()
@@ -40,7 +43,19 @@ function syncStudyDay(): boolean {
 }
 const today = ref<TodayResponse | null>(null)
 const quests = computed(() => questBoard(today.value?.sections ?? []))
+const todayProgress = computed(() => {
+  const counts = today.value?.taskCounts
+  if (!counts) return { total: 0, percent: 0, allDone: false }
+  const total = counts.completed + counts.inProgress + counts.remaining
+  if (total <= 0) return { total: 0, percent: 0, allDone: false }
+  return {
+    total,
+    percent: Math.round((counts.completed / total) * 100),
+    allDone: counts.remaining === 0 && counts.inProgress === 0 && counts.completed > 0
+  }
+})
 const activeQuest = ref('daily')
+const finalsGuideOpen = ref(false)
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 const readFailure = ref<ReturnType<typeof todayReadFailure> | null>(null)
@@ -286,80 +301,111 @@ onUnmounted(() => {
 </script>
 <template>
   <div class="page today-page">
-    <header class="today-hero">
-      <ArchiveArtwork variant="hero" class="today-hero__art" />
-      <div class="today-hero__copy"><span class="today-eyebrow">YOUR LIFE, YOUR QUEST</span><h1>今日任务</h1><p class="today-hero__intro">把想成为的自己，落在今天的行动里。</p><p>学习日 {{ date }} · 次日早上 9 点截止（北京时间）。</p>
-      </div>
-      <div class="today-hero__tools">
-        <ElButton class="today-extra-button" :disabled="readonly || saving || !today?.sections" @click="openExtraRecord"><AppIcon name="edit" :size="20" />补记学习</ElButton>
-        <div class="page__actions today-controls">
-        <ElDatePicker :model-value="date" type="date" value-format="YYYY-MM-DD" :clearable="false" aria-label="查看日期" @update:model-value="onDateChange" />
-        <ElButton :loading="loading" @click="loadToday"><AppIcon v-if="!loading" name="refresh" :size="15" />刷新</ElButton>
-        </div>
-      </div>
-    </header>
-    <ElAlert v-if="readFailure" type="warning" :closable="false" show-icon :title="readFailure.title">
-      <p>{{ readFailure.recovery }}</p>
-      <p>{{ dataFromCache && today ? `只读快照 · 同步于 ${lastSyncText}` : '尚未读取最新数据，暂时不能记录。' }}</p>
-      <ElButton :disabled="loading || !online" @click="loadToday">重新读取今日</ElButton>
-    </ElAlert>
-    <ElAlert v-else-if="dataFromCache" type="info" :closable="false" show-icon :title="`只读快照 · 同步于 ${lastSyncText}`" description="点击刷新，成功读取服务器数据后即可记录。" />
-    <ElAlert v-if="errorMessage" type="error" :closable="false" :title="errorMessage" />
-    <ElAlert v-if="today && !today.sections" type="info" :closable="false" title="当前数据是旧版快照，请联网更新今日清单。" />
-    <template v-if="today?.sections">
-      <section v-if="today.taskCounts" class="today-summary" aria-label="今日任务概览">
-        <div class="summary-metric summary-metric--done"><span class="metric-icon"><AppIcon name="check" :size="32" /></span><div><span>已完成</span><strong>{{ today.taskCounts.completed }} <small>项</small></strong></div></div>
-        <div class="summary-metric summary-metric--active"><span class="metric-icon"><AppIcon name="partial" :size="30" /></span><div><span>进行中</span><strong>{{ today.taskCounts.inProgress }} <small>项</small></strong></div></div>
-        <div class="summary-metric summary-metric--pending"><span class="metric-icon"><AppIcon name="pending" :size="30" /></span><div><span>还剩</span><strong>{{ today.taskCounts.remaining }} <small>项</small></strong></div></div>
-      </section>
-      <ElAlert v-else type="info" :closable="false" title="当前数据尚无任务项数统计，请联网刷新今日清单。" />
-      <div class="quest-board">
-        <nav class="quest-navigation" aria-label="任务分类">
-          <span class="quest-navigation__label">任务日志</span>
-          <button v-for="quest in quests" :key="quest.id" type="button" :aria-pressed="activeQuest === quest.id" :aria-controls="`quest-${quest.id}`" :class="[`quest-link quest-link--${quest.id}`, { 'is-active': activeQuest === quest.id }]" @click="activeQuest = quest.id">
-            <AppIcon :name="quest.icon" :size="23" /><span><strong>{{ quest.title }}</strong><small>{{ quest.english }}</small></span><span class="quest-link__indicator" aria-hidden="true">{{ activeQuest === quest.id ? '●' : '' }}</span>
-          </button>
-          <p>每一次真实行动，<br />都让成长有迹可循。</p>
-        </nav>
-        <div class="quest-board__content">
-          <section v-for="quest in quests" v-show="activeQuest === quest.id" :id="`quest-${quest.id}`" :key="quest.id" :class="`quest-chapter quest-chapter--${quest.id}`" :aria-labelledby="`quest-title-${quest.id}`">
-            <header class="quest-heading">
-              <span class="quest-emblem"><AppIcon :name="quest.icon" :size="27" /></span>
-              <div><span class="quest-heading__eyebrow">{{ quest.english }}</span><h2 :id="`quest-title-${quest.id}`">{{ quest.title }}</h2><p>{{ quest.description }}</p></div>
-              <span class="quest-context">{{ quest.context }}</span>
-            </header>
-            <div v-if="!quest.sections.length" class="quest-empty"><AppIcon :name="quest.icon" :size="25" /><p>{{ quest.empty }}</p></div>
-      <section v-for="section in quest.sections" :key="section.name" class="section-card subject-section">
-        <div class="subject-heading">
-          <h3><AppIcon :name="subjectIcon(section.name)" :size="20" />{{ section.name }}</h3>
-        </div>
-        <ul class="checklist">
-          <ChecklistTask v-for="task in section.tasks.filter(t => t.kind !== 'REVIEW' && !t.continuation && (t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW'))" :key="`${task.kind}-${task.id}`"
-            :task="task" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
-          <ContinuationBook v-for="book in bookGroups(section.tasks)" :key="`book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
-          <li v-if="section.tasks.some(t => t.kind === 'REVIEW')" class="today-review-section">
-            <h3>复习</h3>
-            <ul class="checklist">
-              <ChecklistTask v-for="task in section.tasks.filter(t => t.kind === 'REVIEW' && !t.automaticReview && t.completionPercent < 100)" :key="`review-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" />
-              <ReviewBook v-for="book in reviewBookGroups(section.tasks)" :key="`review-book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" @action="openAction" />
-            </ul>
-          </li>
-        </ul>
-        <p v-if="!section.tasks.some(t => t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW')" class="empty-subject">
-          {{ section.tasks.length ? '今日任务已完成' : '今天暂无任务' }}
-        </p>
-        <details v-if="section.tasks.some(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" class="completed">
-          <summary>已完成 · {{ section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW').length }}</summary>
-          <ul class="checklist"><ChecklistTask v-for="task in section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" :key="`${task.kind}-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" /></ul>
-        </details>
-      </section>
+    <div class="today-workspace">
+      <div class="today-primary">
+        <header class="today-hero" :class="{ 'today-hero--complete': todayProgress.allDone }">
+          <div class="today-hero__copy">
+            <div class="today-hero__eyebrow-row">
+              <span class="today-eyebrow">YOUR LIFE, YOUR QUEST</span>
+              <span v-if="todayProgress.allDone" class="today-complete-seal">✦ 今日圆满</span>
+            </div>
+            <h1>今日任务</h1>
+            <p class="today-hero__intro">把想成为的自己，落在今天的行动里。</p>
+            <p>学习日 {{ date }} · 次日早上 9 点截止（北京时间）。</p>
+          </div>
+          <div class="today-hero__tools">
+            <ElButton type="primary" class="today-extra-button" :disabled="readonly || saving || !today?.sections" @click="openExtraRecord"><AppIcon name="edit" :size="18" />补记学习</ElButton>
+            <div class="page__actions today-controls">
+              <ElDatePicker :model-value="date" type="date" value-format="YYYY-MM-DD" :clearable="false" aria-label="查看日期" @update:model-value="onDateChange" />
+              <ElButton :loading="loading" @click="loadToday"><AppIcon v-if="!loading" name="refresh" :size="15" />刷新</ElButton>
+            </div>
+          </div>
+          <div v-if="todayProgress.total > 0" class="today-hero__meter" :title="`今日整体完成 ${todayProgress.percent}%`" aria-hidden="true">
+            <span class="today-hero__meter-fill" :style="{ width: `${todayProgress.percent}%` }" />
+          </div>
+        </header>
+        <ElAlert v-if="readFailure" type="warning" :closable="false" show-icon :title="readFailure.title">
+          <p>{{ readFailure.recovery }}</p>
+          <p>{{ dataFromCache && today ? `只读快照 · 同步于 ${lastSyncText}` : '尚未读取最新数据，暂时不能记录。' }}</p>
+          <ElButton :disabled="loading || !online" @click="loadToday">重新读取今日</ElButton>
+        </ElAlert>
+        <ElAlert v-else-if="dataFromCache" type="info" :closable="false" show-icon :title="`只读快照 · 同步于 ${lastSyncText}`" description="点击刷新，成功读取服务器数据后即可记录。" />
+        <ElAlert v-if="errorMessage" type="error" :closable="false" :title="errorMessage" />
+        <ElAlert v-if="today && !today.sections" type="info" :closable="false" title="当前数据是旧版快照，请联网更新今日清单。" />
+        <template v-if="today?.sections">
+          <section v-if="today.taskCounts" class="today-summary" aria-label="今日任务概览">
+            <div class="summary-metric summary-metric--done" :title="`已完成 ${today.taskCounts.completed} 项`" :aria-label="`已完成 ${today.taskCounts.completed} 项`" @pointermove="onCandleMove">
+              <span class="metric-icon"><AppIcon name="check" :size="24" /></span>
+              <div>
+                <span class="metric-label"><span class="metric-label__latin">DONE</span><span class="metric-label__cn">已完成</span></span>
+                <strong :data-compact="toRomanNumeral(today.taskCounts.completed).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.completed) }}</strong>
+              </div>
+            </div>
+            <div class="summary-metric summary-metric--active" :title="`进行中 ${today.taskCounts.inProgress} 项`" :aria-label="`进行中 ${today.taskCounts.inProgress} 项`" @pointermove="onCandleMove">
+              <span class="metric-icon"><AppIcon name="partial" :size="24" /></span>
+              <div>
+                <span class="metric-label"><span class="metric-label__latin">ACTIVE</span><span class="metric-label__cn">进行中</span></span>
+                <strong :data-compact="toRomanNumeral(today.taskCounts.inProgress).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.inProgress) }}</strong>
+              </div>
+            </div>
+            <div class="summary-metric summary-metric--pending" :title="`还剩 ${today.taskCounts.remaining} 项`" :aria-label="`还剩 ${today.taskCounts.remaining} 项`" @pointermove="onCandleMove">
+              <span class="metric-icon"><AppIcon name="pending" :size="24" /></span>
+              <div>
+                <span class="metric-label"><span class="metric-label__latin">LEFT</span><span class="metric-label__cn">还剩</span></span>
+                <strong :data-compact="toRomanNumeral(today.taskCounts.remaining).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.remaining) }}</strong>
+              </div>
+            </div>
           </section>
-        </div>
+          <ElAlert v-else type="info" :closable="false" title="当前数据尚无任务项数统计，请联网刷新今日清单。" />
+          <div class="quest-board">
+            <nav class="quest-navigation" aria-label="任务分类">
+              <button v-for="quest in quests" :key="quest.id" type="button" :aria-pressed="activeQuest === quest.id" :aria-controls="`quest-${quest.id}`" :class="[`quest-link quest-link--${quest.id}`, { 'is-active': activeQuest === quest.id }]" @click="activeQuest = quest.id; playBronzeTap()">
+                <span class="quest-link__icon"><AppIcon :name="quest.icon" :size="18" /></span><span><strong>{{ quest.title }}</strong><small>{{ quest.english }}</small></span><span class="quest-link__indicator" aria-hidden="true">{{ activeQuest === quest.id ? '●' : '' }}</span>
+              </button>
+            </nav>
+            <div class="quest-board__content">
+              <section v-for="quest in quests" v-show="activeQuest === quest.id" :id="`quest-${quest.id}`" :key="quest.id" :class="`quest-chapter quest-chapter--${quest.id}`" :aria-labelledby="`quest-title-${quest.id}`">
+                <header class="quest-heading">
+                  <span class="quest-emblem"><AppIcon :name="quest.icon" :size="22" /></span>
+                  <div><span class="quest-heading__eyebrow">{{ quest.english }}</span><h2 :id="`quest-title-${quest.id}`">{{ quest.title }}</h2><p>{{ quest.description }}</p></div>
+                  <span class="quest-context">{{ quest.context }}</span>
+                  <ElButton v-if="quest.id === 'main'" size="small" @click="finalsGuideOpen = true">期末计划与自测</ElButton>
+                </header>
+                <div v-if="!quest.sections.length" class="quest-empty"><AppIcon :name="quest.icon" :size="25" /><p>{{ quest.empty }}</p></div>
+                <section v-for="section in quest.sections" :key="section.name" class="section-card subject-section">
+                  <div class="subject-heading">
+                    <h3><AppIcon :name="subjectIcon(section.name)" :size="18" />{{ section.name }}</h3>
+                  </div>
+                  <ul class="checklist">
+                    <ChecklistTask v-for="task in section.tasks.filter(t => t.kind !== 'REVIEW' && !t.continuation && (t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW'))" :key="`${task.kind}-${task.id}`"
+                      :task="task" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
+                    <ContinuationBook v-for="book in bookGroups(section.tasks)" :key="`book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
+                    <li v-if="section.tasks.some(t => t.kind === 'REVIEW')" class="today-review-section">
+                      <h3>复习</h3>
+                      <ul class="checklist">
+                        <ChecklistTask v-for="task in section.tasks.filter(t => t.kind === 'REVIEW' && !t.automaticReview && t.completionPercent < 100)" :key="`review-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" />
+                        <ReviewBook v-for="book in reviewBookGroups(section.tasks)" :key="`review-book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" @action="openAction" />
+                      </ul>
+                    </li>
+                  </ul>
+                  <p v-if="!section.tasks.some(t => t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW')" class="empty-subject">
+                    {{ section.tasks.length ? '今日任务已完成' : '今天暂无任务' }}
+                  </p>
+                  <details v-if="section.tasks.some(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" class="completed">
+                    <summary>已完成 · {{ section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW').length }}</summary>
+                    <ul class="checklist"><ChecklistTask v-for="task in section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" :key="`${task.kind}-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" /></ul>
+                  </details>
+                </section>
+              </section>
+            </div>
+          </div>
+          <details ref="extraRecordRef" class="section-card extra-record"><summary>补记学习 / 计划外记录</summary>
+            <fieldset :disabled="readonly" class="extra-record-fields"><RecordForm ref="recordFormRef" :tasks="taskOptions" :submitting="recording" @submit="saveExtraRecord" /></fieldset>
+          </details>
+        </template>
       </div>
-      <details ref="extraRecordRef" class="section-card extra-record"><summary>补记学习 / 计划外记录</summary>
-        <fieldset :disabled="readonly" class="extra-record-fields"><RecordForm ref="recordFormRef" :tasks="taskOptions" :submitting="recording" @submit="saveExtraRecord" /></fieldset>
-      </details>
-    </template>
+
+    </div>
     <ElDialog v-model="dialogVisible" :title="numberedAction ? '记录完成题号' : countedAction ? '记录实际数量' : timedAction ? (isComplete ? '结束本次安排' : '记录本次学习') : isComplete ? '完成任务' : selected?.sequence ? '记录本次尝试' : '记录剩余进度'" width="min(440px, 92vw)"
       :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving"
       :before-close="(done: () => void) => { if (!saving) done() }">
@@ -399,5 +445,6 @@ onUnmounted(() => {
       <template #footer><ElButton :disabled="saving" @click="dialogVisible = false">取消</ElButton><ElButton type="primary" :loading="saving" :disabled="readonly" @click="saveAction">保存</ElButton></template>
     </ElDialog>
   </div>
+  <FinalsGuideDialog v-model="finalsGuideOpen" />
 </template>
 <style scoped src="@/styles/today.css"></style>

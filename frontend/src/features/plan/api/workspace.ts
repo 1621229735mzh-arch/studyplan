@@ -17,3 +17,16 @@ export function previewImport(document: string): Promise<ImportPreview> {
 export function confirmImport(document: string, previewToken: string): Promise<ImportPreview> {
   return post('/plan/imports/confirm', { document, previewToken })
 }
+export interface QuestImportPreview {
+  previewToken: string
+  expiresAt: string
+  plan: ImportPreview
+  movedTasks: { id: number; title: string; version: number }[]
+  movedReviews: { id: number; title: string; version: number }[]
+}
+export function previewQuestImport(document: string): Promise<QuestImportPreview> {
+  return post('/plan/quest-imports/preview', { document })
+}
+export function confirmQuestImport(document: string, previewToken: string): Promise<ImportPreview> {
+  return post('/plan/quest-imports/confirm', { document, previewToken })
+}

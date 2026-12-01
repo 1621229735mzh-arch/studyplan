@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import ElementPlus from 'element-plus'
 import AppLayout from '@/layouts/AppLayout.vue'
 
@@ -26,7 +26,8 @@ async function page(path = '/') {
     { path: '/login', name: 'login', component: placeholder }
   ] })
   await router.push(path)
-  const wrapper = mount(AppLayout, { global: { plugins: [router, ElementPlus], stubs: {
+  const wrapper = mount(RouterView, { global: { plugins: [router, ElementPlus], stubs: {
+    CharacterStage: { props: ['pageTitle', 'refreshKey'], template: '<aside data-testid="shared-stage" :data-page="refreshKey" />' },
     ElDrawer: { props: ['modelValue'], template: '<section v-if="modelValue"><slot /></section>' }
   } } })
   await flushPromises()
@@ -35,6 +36,23 @@ async function page(path = '/') {
 beforeEach(() => { vi.clearAllMocks(); mocks.online.value = true; mocks.logout.mockResolvedValue(undefined) })
 
 describe('响应式导航', () => {
+  it('宽屏所有业务页共用唯一立绘区，路由变化传入新的随机刷新标识', async () => {
+    const original = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...original(query), matches: query === '(min-width: 1440px)' }))
+    const { wrapper, router } = await page()
+    for (const path of ['/', '/plan', '/learning', '/progress', '/progress/CS408', '/review', '/memo', '/targets', '/settings']) {
+      await router.push(path)
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid="shared-stage"]')).toHaveLength(1)
+      expect(wrapper.get('[data-testid="shared-stage"]').attributes('data-page')).toBe(path)
+    }
+    wrapper.unmount()
+  })
+  it('窄屏不挂载立绘播放器', async () => {
+    const { wrapper } = await page()
+    expect(wrapper.find('[data-testid="shared-stage"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
   it('课程详情仍选中进度，手机保留四个常用入口及全部更多页面', async () => {
     const { wrapper } = await page('/progress/CS408')
     const nav = wrapper.get('[aria-label="手机主导航"]')

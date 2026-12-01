@@ -11,5 +11,5 @@ defineProps<{ counts: ContentCounts }>()
   </div>
 </template>
 <style scoped>
-.content-counts{display:flex;flex-wrap:wrap;gap:10px 20px;color:var(--kaoyan-text-secondary);font-size:13px}.content-counts strong{font-size:20px;color:var(--kaoyan-primary);font-weight:500}.content-counts small{width:100%;font-size:12px}
+.content-counts{display:flex;flex-wrap:wrap;gap:10px 20px;color:var(--kaoyan-text-secondary);font-size:13px}.content-counts strong{font-family:var(--kaoyan-roman-font);font-size:21px;color:var(--kaoyan-gold-bright);font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,0.82)}.content-counts small{width:100%;font-size:12px}
 </style>

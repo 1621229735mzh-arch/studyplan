@@ -99,8 +99,275 @@ onMounted(() => { if (online.value) void catalog.load() })
 </template>
 <style scoped src="@/styles/retrospective.css"></style>
 <style scoped>
-.course-overview > div { min-width:0; }
-.completed-problem-numbers { margin:12px 0; color:var(--kaoyan-primary); font-size:15px; line-height:1.8; overflow-wrap:anywhere; }
-.breadcrumbs { display:flex; flex-wrap:wrap; gap:8px; font-size:12px; color:var(--kaoyan-text-secondary); margin:0 0 18px; }.breadcrumbs a { text-decoration:none; }.workspace-header h1 { overflow-wrap:anywhere; }.cumulative-panel { border-top:1px solid var(--kaoyan-border); border-bottom:1px solid var(--kaoyan-border); padding:20px 0; margin-bottom:24px; }.cumulative-panel > span { font-size:12px; color:var(--kaoyan-text-secondary); }.cumulative-amounts { display:flex; flex-wrap:wrap; gap:16px 30px; margin-top:12px; }.cumulative-amounts strong { font-size:13px; font-weight:400; color:var(--kaoyan-text-secondary); }.cumulative-amounts b { font-size:18px; color:var(--kaoyan-primary); margin-left:10px; }.branch-grid,.course-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:24px; }.branch-card,.course-card { border:1px solid var(--kaoyan-border); border-radius:14px; background:var(--kaoyan-card); padding:24px; text-decoration:none; }.branch-card:hover,.course-card:hover { border-color:var(--kaoyan-border-strong); }.branch-card h3 { margin:0 0 14px; color:var(--kaoyan-text); font-size:20px; }.branch-card span { font-size:12px; color:var(--kaoyan-text-secondary); }.course-card { display:flex; align-items:center; gap:20px; }.course-card > div { min-width:0; }.course-card h3 { margin:6px 0 12px; font-size:17px; font-weight:500; color:var(--kaoyan-text); overflow-wrap:anywhere; }.course-card p { font-size:14px; color:var(--kaoyan-primary); }.course-enter { font-size:12px; color:var(--kaoyan-text-secondary); }.course-overview { display:flex; align-items:center; gap:26px; margin-bottom:30px; }.course-overview h2 { margin:0 0 10px; font-size:22px; overflow-wrap:anywhere; }.course-quantity { font-size:16px; color:var(--kaoyan-primary); }.catalog-title { font-size:17px; font-weight:550; margin:24px 0 12px; }.pending-records { margin-top:26px; }.pending-records > summary { cursor:pointer; color:var(--kaoyan-primary); font-size:14px; }.pending-row { display:flex; justify-content:space-between; gap:20px; padding:18px 0; border-top:1px solid var(--kaoyan-border); }.pending-row h4 { font-size:14px; font-weight:500; margin:6px 0 10px; overflow-wrap:anywhere; }.pending-row > div:first-child { min-width:0; }.pending-row > div:first-child > span:last-child { font-size:13px; color:var(--kaoyan-text-secondary); }.pending-target { width:350px; display:flex; flex-wrap:wrap; gap:8px; flex-shrink:0; }.pending-target :deep(.el-select) { flex:1; min-width:160px; }.pending-target p { margin:0; width:100%; }.link-select { width:100%; margin:18px 0; }
-@media(max-width:760px) { .branch-grid,.course-grid { grid-template-columns:1fr; }.course-card { padding:20px; }.course-overview { gap:16px; flex-wrap:wrap; }.course-overview h2 { font-size:19px; }.pending-row { flex-wrap:wrap; }.pending-target { width:100%; }.cumulative-amounts b { font-size:16px; } }
+.course-overview > div {
+  min-width: 0;
+}
+
+.completed-problem-numbers {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--kaoyan-bg-elevated);
+  border: 1px solid var(--kaoyan-border);
+  color: var(--kaoyan-gold);
+  font-size: 14px;
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  margin: 0 0 14px;
+}
+
+.breadcrumbs a {
+  text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.workspace-header h1 {
+  overflow-wrap: anywhere;
+}
+
+.cumulative-panel {
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 4px;
+  background: var(--kaoyan-relief-bg);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--kaoyan-relief-shadow);
+}
+
+.cumulative-panel > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kaoyan-text-secondary);
+}
+
+.cumulative-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 10px;
+}
+
+.cumulative-amounts strong {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--kaoyan-text-secondary);
+}
+
+.cumulative-amounts b {
+  font-family: var(--kaoyan-roman-font);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--kaoyan-gold-bright);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.branch-grid,
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.branch-card,
+.course-card {
+  position: relative;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-top: 2px solid rgba(196, 164, 107, 0.42);
+  border-radius: 4px;
+  background:
+    var(--kaoyan-lattice-svg),
+    var(--kaoyan-relief-bg);
+  padding: 20px 22px;
+  text-decoration: none;
+  box-shadow: var(--kaoyan-relief-shadow);
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.branch-card:hover,
+.course-card:hover {
+  border-color: var(--kaoyan-border-strong);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 212, 170, 0.22),
+    0 14px 28px rgba(4, 4, 4, 0.84);
+  text-decoration: none;
+}
+
+.branch-card h3 {
+  margin: 0 0 12px;
+  font-family: var(--kaoyan-display-font);
+  color: var(--kaoyan-text);
+  font-size: 18px;
+  font-weight: 700;
+  text-shadow: var(--kaoyan-chisel-text);
+}
+
+.branch-card span {
+  font-size: 12px;
+  color: var(--kaoyan-gold);
+}
+
+.course-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.course-card > div {
+  min-width: 0;
+}
+
+.course-card h3 {
+  margin: 4px 0 8px;
+  font-family: var(--kaoyan-display-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--kaoyan-text);
+  text-shadow: var(--kaoyan-chisel-text);
+  overflow-wrap: anywhere;
+}
+
+.course-card p {
+  font-size: 14px;
+  color: var(--kaoyan-primary);
+  margin: 0 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-enter {
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+}
+
+.course-overview {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.course-overview h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.course-quantity {
+  font-size: 15px;
+  color: var(--kaoyan-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 22px 0 12px;
+}
+
+.pending-records {
+  margin-top: 22px;
+}
+
+.pending-records > summary {
+  cursor: pointer;
+  color: var(--kaoyan-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pending-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--kaoyan-border);
+}
+
+.pending-row h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.pending-row > div:first-child {
+  min-width: 0;
+}
+
+.pending-row > div:first-child > span:last-child {
+  font-size: 13px;
+  color: var(--kaoyan-text-secondary);
+}
+
+.pending-target {
+  width: 340px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pending-target :deep(.el-select) {
+  flex: 1;
+  min-width: 160px;
+}
+
+.pending-target p {
+  margin: 0;
+  width: 100%;
+}
+
+.link-select {
+  width: 100%;
+  margin: 16px 0;
+}
+
+@media (max-width: 760px) {
+  .branch-grid,
+  .course-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .course-card {
+    padding: 16px;
+  }
+
+  .course-overview {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .course-overview h2 {
+    font-size: 18px;
+  }
+
+  .pending-row {
+    flex-wrap: wrap;
+  }
+
+  .pending-target {
+    width: 100%;
+  }
+
+  .cumulative-amounts b {
+    font-size: 16px;
+  }
+}
 </style>

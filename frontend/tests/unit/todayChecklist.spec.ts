@@ -51,7 +51,7 @@ describe('人生任务面板', () => {
   expect(daily.text()).toContain('背单词'); expect(daily.text()).toContain('单词复习'); expect(daily.text()).toContain('LeetCode')
   expect(daily.find('.completed').exists()).toBe(false)
   expect(daily.findAll('.task-row')).toHaveLength(3)
-  expect(side.find('.task-row').exists()).toBe(false); expect(side.text()).toContain('还没有支线任务')
+  expect(side.find('.task-row').exists()).toBe(false); expect(side.text()).toContain('今天暂无支线安排')
   await categories.get('[aria-controls="quest-main"]').trigger('click')
   expect(main.isVisible()).toBe(true); expect(daily.isVisible()).toBe(false); expect(side.isVisible()).toBe(false)
   expect(categories.get('[aria-controls="quest-main"]').attributes('aria-pressed')).toBe('true')
@@ -180,16 +180,17 @@ describe('今日清单操作',()=>{
  it('顶部依次展示服务端完成、进行中和未开始项数，不显示时间',async()=>{
   const data=fixture();data.taskCounts={completed:2,inProgress:3,remaining:4};data.missingEstimates=2;data.missingDurations=1;mocks.fetch.mockResolvedValue(data)
   const w=await page();const summary=w.get('[aria-label="今日任务概览"]')
-  expect(summary.findAll('.summary-metric').map(m=>m.text())).toEqual(['已完成2 项','进行中3 项','还剩4 项'])
+  expect(summary.findAll('.summary-metric').map(m=>m.text())).toEqual(['DONE已完成II','ACTIVE进行中III','LEFT还剩IV'])
+  expect(summary.findAll('.summary-metric').map(m=>m.attributes('aria-label'))).toEqual(['已完成 2 项','进行中 3 项','还剩 4 项'])
   expect(summary.text()).not.toMatch(/分钟|小时|至少|未填/)
   expect(w.text()).toContain('数学一');expect(w.text()).toContain('复习进程调度');expect(w.text()).not.toContain('每日学习预算')
  })
  it('无任务和全部完成时正确显示零项',async()=>{
   const data=fixture();data.sections=[];data.taskCounts={completed:0,inProgress:0,remaining:0};mocks.fetch.mockResolvedValue(data)
-  const w=await page();expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0 项','0 项','0 项'])
+  const w=await page();expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0','0','0'])
   mocks.fetch.mockResolvedValue({...fixture(),taskCounts:{completed:2,inProgress:0,remaining:0}})
   await button(w,'刷新').trigger('click');await flushPromises()
-  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['2 项','0 项','0 项'])
+  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['II','0','0'])
  })
  it('旧离线快照缺少项数时提示联网刷新，继续只读展示原清单',async()=>{
   const data=fixture();delete data.taskCounts;mocks.online.value=false;mocks.snapshot=data
@@ -207,7 +208,7 @@ describe('今日清单操作',()=>{
  })
  it('数学完成按钮可留空用时保存',async()=>{const w=await page();await button(w,'完成').trigger('click');await flushPromises();expect(w.findAll('input[type="datetime-local"]')).toHaveLength(2);await button(w,'保存').trigger('click');await flushPromises();expect(mocks.learning.mock.calls[0][2]).toMatchObject({completionPercent:100,durationMinutes:null})})
  it('复习完成必须反馈掌握情况',async()=>{const w=await page();await button(w,'完成',1).trigger('click');await flushPromises();await flushPromises();await button(w,'保存').trigger('click');await flushPromises();expect(mocks.review).not.toHaveBeenCalled();expect(w.text()).toContain('请选择本次复习的掌握情况')})
- it('离线快照可查看任务项数但不能提交任务',async()=>{mocks.online.value=false;mocks.snapshot=fixture();const w=await page();expect(w.text()).toContain('只读快照');expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0 项','1 项','1 项']);expect(button(w,'完成').attributes('disabled')).toBeDefined();expect(button(w,'剩余').attributes('disabled')).toBeDefined();expect(mocks.fetch).not.toHaveBeenCalled();expect(mocks.learning).not.toHaveBeenCalled()})
+ it('离线快照可查看任务项数但不能提交任务',async()=>{mocks.online.value=false;mocks.snapshot=fixture();const w=await page();expect(w.text()).toContain('只读快照');expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0','I','I']);expect(button(w,'完成').attributes('disabled')).toBeDefined();expect(button(w,'剩余').attributes('disabled')).toBeDefined();expect(mocks.fetch).not.toHaveBeenCalled();expect(mocks.learning).not.toHaveBeenCalled()})
  it('部分复习无需用时提交进度，不要求掌握反馈',async()=>{const w=await page();await button(w,'剩余',1).trigger('click');await flushPromises();const fields=w.findAllComponents(ElInputNumber);fields[0].vm.$emit('update:modelValue',30);await flushPromises();await button(w,'保存').trigger('click');await flushPromises();expect(mocks.review.mock.calls[0].slice(0,3)).toEqual([21,3,null]);expect(mocks.review.mock.calls[0][3]).toMatchObject({completionPercent:30,durationMinutes:null})})
  it('读到旧快照时不臆造新总计',async()=>{const old=fixture();delete old.sections;delete old.actualMinutes;mocks.fetch.mockResolvedValue(old);const w=await page();expect(w.text()).toContain('旧版快照');expect(button(w,'完成')).toBeUndefined()})
 })
@@ -419,7 +420,7 @@ describe('按书接续学习',()=>{
   expect(w.get('.book-content').text()).toContain('已完成 40%')
   expect(w.text()).not.toContain('本书当天内容已完成')
   expect(w.text()).not.toContain('今天未安排本书，可按需要自选学习。')
-  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0 项','1 项','0 项'])
+  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0','I','0'])
   expect(mocks.learning).not.toHaveBeenCalled()
  })
  it('轮换未安排的书籍只作为自选入口，展开不写记录或改变服务端任务数',async()=>{
@@ -433,7 +434,7 @@ describe('按书接续学习',()=>{
   await button(w,'自选学习本书内容').trigger('click');await flushPromises()
   expect(w.text()).toContain('教材知识点')
   expect(mocks.learning).not.toHaveBeenCalled()
-  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0 项','0 项','1 项'])
+  expect(w.get('.today-summary').findAll('strong').map(m=>m.text())).toEqual(['0','0','I'])
  })
  function continuedFixture() {
   const data=fixture()

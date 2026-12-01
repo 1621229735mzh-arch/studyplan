@@ -155,6 +155,7 @@ async function handleSave(): Promise<void> {
     form.reviewIntervalMasteredDays = settings.reviewIntervalMasteredDays ?? null
     noticeMessage.value = '设置已保存'
     ElMessage.success('设置已保存')
+    window.dispatchEvent(new CustomEvent('kaoyan:study-settings-updated', { detail: { examDate: settings.examDate ?? null } }))
   } catch (caught) {
     const apiError = toApiError(caught)
     if (apiError.status === 409) {

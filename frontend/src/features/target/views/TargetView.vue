@@ -258,14 +258,73 @@ onMounted(() => {
         description="还没有候选目标"
         hint="先把感兴趣的院校专业记下来，之后可以逐步比较、筛选。"
       />
-      <ElTable v-else :data="targets" size="small" stripe>
-        <ElTableColumn label="院校" prop="schoolName" min-width="140" />
-        <ElTableColumn label="专业" min-width="140">
-          <template #default="{ row }">{{ row.majorName || '—' }}</template>
-        </ElTableColumn>
-        <ElTableColumn label="参考链接" min-width="200">
-          <template #default="{ row }">
-            <div v-if="(row.links ?? []).length > 0" class="target-links">
+      <template v-else>
+        <ElTable class="desktop-table" :data="targets" size="small" stripe>
+          <ElTableColumn label="院校" prop="schoolName" min-width="140" />
+          <ElTableColumn label="专业" min-width="140">
+            <template #default="{ row }">{{ row.majorName || '—' }}</template>
+          </ElTableColumn>
+          <ElTableColumn label="参考链接" min-width="200">
+            <template #default="{ row }">
+              <div v-if="(row.links ?? []).length > 0" class="target-links">
+                <a
+                  v-for="link in row.links"
+                  :key="link.id"
+                  :href="link.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ link.label || link.url }}
+                </a>
+              </div>
+              <span v-else class="hint-text">—</span>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="备注" min-width="180">
+            <template #default="{ row }">
+              <span v-if="row.note" class="target-note">{{ row.note }}</span>
+              <span v-else class="hint-text">—</span>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="状态" width="180">
+            <template #default="{ row }">
+              <ElSelect
+                :model-value="row.status"
+                size="small"
+                @update:model-value="(value) => handleStatusChange(row, value)"
+              >
+                <ElOption
+                  v-for="status in TARGET_STATUS_OPTIONS"
+                  :key="status"
+                  :label="TARGET_STATUS_LABELS[status]"
+                  :value="status"
+                />
+              </ElSelect>
+              <ElTag class="target-status" :type="statusTagType(row.status)" size="small" effect="plain">
+                {{ targetStatusLabel(row.status) }}
+              </ElTag>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="操作" width="140" fixed="right">
+            <template #default="{ row }">
+              <ElButton size="small" text type="primary" @click="openEdit(row)">编辑</ElButton>
+              <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
+            </template>
+          </ElTableColumn>
+        </ElTable>
+
+        <ul class="mobile-cards" aria-label="候选目标列表">
+          <li v-for="row in targets" :key="row.id" class="mobile-card">
+            <div class="mobile-card__head">
+              <div>
+                <strong>{{ row.schoolName }}</strong>
+                <p v-if="row.majorName">{{ row.majorName }}</p>
+              </div>
+              <ElTag :type="statusTagType(row.status)" size="small" effect="plain">
+                {{ targetStatusLabel(row.status) }}
+              </ElTag>
+            </div>
+            <div v-if="(row.links ?? []).length > 0" class="target-links mobile-card__section">
               <a
                 v-for="link in row.links"
                 :key="link.id"
@@ -273,44 +332,30 @@ onMounted(() => {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {{ link.label || link.url }}
+                {{ link.label || link.url }} ↗
               </a>
             </div>
-            <span v-else class="hint-text">—</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="备注" min-width="180">
-          <template #default="{ row }">
-            <span v-if="row.note">{{ row.note }}</span>
-            <span v-else class="hint-text">—</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="状态" width="180">
-          <template #default="{ row }">
-            <ElSelect
-              :model-value="row.status"
-              size="small"
-              @update:model-value="(value) => handleStatusChange(row, value)"
-            >
-              <ElOption
-                v-for="status in TARGET_STATUS_OPTIONS"
-                :key="status"
-                :label="TARGET_STATUS_LABELS[status]"
-                :value="status"
-              />
-            </ElSelect>
-            <ElTag class="target-status" :type="statusTagType(row.status)" size="small" effect="plain">
-              {{ targetStatusLabel(row.status) }}
-            </ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="操作" width="140" fixed="right">
-          <template #default="{ row }">
-            <ElButton size="small" text type="primary" @click="openEdit(row)">编辑</ElButton>
-            <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
-          </template>
-        </ElTableColumn>
-      </ElTable>
+            <p v-if="row.note" class="mobile-card__note">{{ row.note }}</p>
+            <div class="mobile-card__footer">
+              <ElSelect
+                :model-value="row.status"
+                size="small"
+                class="mobile-status-select"
+                @update:model-value="(value) => handleStatusChange(row, value)"
+              >
+                <ElOption
+                  v-for="status in TARGET_STATUS_OPTIONS"
+                  :key="status"
+                  :label="TARGET_STATUS_LABELS[status]"
+                  :value="status"
+                />
+              </ElSelect>
+              <ElButton size="small" @click="openEdit(row)">编辑</ElButton>
+              <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
+            </div>
+          </li>
+        </ul>
+      </template>
     </section>
 
     <ElDialog v-model="dialogVisible" :title="editing ? '编辑候选目标' : '新增候选目标'" width="min(640px, 92vw)">
@@ -380,22 +425,114 @@ onMounted(() => {
   margin-left: 8px;
 }
 
+.target-note {
+  overflow-wrap: anywhere;
+}
+
 .target-links {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
 
 .target-link-editor {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
 }
 
 .target-link-editor__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.mobile-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .target-select {
+    width: 100%;
+  }
+
+  .target-link-editor__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .desktop-table {
+    display: none;
+  }
+
+  .mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mobile-card {
+    padding: 15px 16px;
+    border-radius: 4px;
+    background:
+      var(--kaoyan-lattice-svg),
+      var(--kaoyan-relief-bg);
+    border: 1px solid var(--kaoyan-gold-line-subtle);
+    border-top: 2px solid rgba(196, 164, 107, 0.44);
+    box-shadow: var(--kaoyan-relief-shadow);
+  }
+
+  .mobile-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mobile-card__head strong {
+    font-family: var(--kaoyan-display-font);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--kaoyan-text);
+    text-shadow: var(--kaoyan-chisel-text);
+  }
+
+  .mobile-card__head p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--kaoyan-text-secondary);
+  }
+
+  .mobile-card__section {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+
+  .mobile-card__note {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--kaoyan-text-secondary);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-card__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--kaoyan-border);
+  }
+
+  .mobile-status-select {
+    flex: 1 1 120px;
+  }
 }
 </style>

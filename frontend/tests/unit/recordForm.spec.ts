@@ -72,6 +72,27 @@ describe('学习记录表单校验（纯函数）', () => {
 })
 
 describe('学习记录表单组件', () => {
+  it('原样重试复用令牌，修改内容后使用新令牌', async () => {
+    const { wrapper, exposed } = mountRecordForm()
+    exposed.fillFrom(validRecordFormFixture)
+    await wrapper.vm.$nextTick()
+    exposed.submit()
+    exposed.submit()
+    exposed.form.content = '修改后的学习内容'
+    exposed.submit()
+    const events = wrapper.emitted('submit')!.map(event => event[0] as { clientToken: string })
+    expect(events[0].clientToken).toBe(events[1].clientToken)
+    expect(events[2].clientToken).not.toBe(events[1].clientToken)
+  })
+
+  it('提交中不再次发送记录', async () => {
+    const { wrapper, exposed } = mountRecordForm()
+    exposed.fillFrom(validRecordFormFixture)
+    await wrapper.setProps({ submitting: true })
+    exposed.submit()
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
   it('无需用时即可提交，界面没有用时输入', async () => {
     const { wrapper, exposed } = mountRecordForm()
     exposed.fillFrom({ ...validRecordFormFixture, durationMinutes: null })

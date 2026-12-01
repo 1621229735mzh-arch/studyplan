@@ -237,10 +237,13 @@ onMounted(() => {
 <style scoped>
 .subject-color {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 1.5px;
+  border: 1px solid rgba(232, 212, 170, 0.48);
+  transform: rotate(45deg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
   vertical-align: middle;
 }
 </style>

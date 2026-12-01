@@ -19,8 +19,8 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#131019',
-        theme_color: '#131019',
+        background_color: '#110F0D',
+        theme_color: '#110F0D',
         icons: [
           {
             src: 'icon.svg',
@@ -33,6 +33,8 @@ export default defineConfig({
       workbox: {
         // 只预缓存应用外壳（HTML/JS/CSS/图标）。
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,webmanifest,woff2}'],
+        // Character textures are loaded on demand, never download the entire library for PWA install.
+        globIgnores: ['**/characters/**'],
         navigateFallback: '/index.html',
         // /api 请求绝不落到导航回退，也绝不进入任何运行时缓存：
         // 个人数据只通过 src/offline 的显式快照保存。

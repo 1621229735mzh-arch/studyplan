@@ -40,15 +40,112 @@ function choose(key: string) {
 </template>
 
 <style scoped>
-.period-filter { min-width:0; }
-nav { display:flex; flex-wrap:wrap; gap:4px; padding:5px; border-radius:12px; background:var(--kaoyan-surface); width:fit-content; }
-button { border:0; border-radius:8px; background:transparent; color:var(--kaoyan-text-secondary); font:inherit; padding:9px 18px; cursor:pointer; }
-button.selected { background:var(--kaoyan-card); color:var(--kaoyan-text); font-weight:600; box-shadow:0 2px 5px rgba(5,2,10,.2); }
-button:disabled { cursor:default; opacity:.6; } button:focus-visible { outline:2px solid var(--kaoyan-primary); outline-offset:2px; }
-.custom-range { display:flex; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; max-width:100%; }
-.custom-range label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--kaoyan-text-secondary); min-width:0; }
-.custom-range input { font:inherit; color:var(--kaoyan-text); border:1px solid var(--kaoyan-border); border-radius:6px; background:var(--kaoyan-card); min-width:0; padding:6px 8px; height:32px; }
-.custom-range input:focus-visible { outline:2px solid var(--kaoyan-primary); outline-offset:2px; }
-.range-error { font-size:12px; color:var(--el-color-danger); }
-@media(max-width:640px) { button { min-height:44px; padding:8px 11px; font-size:12px; }.custom-range input { min-height:44px; font-size:16px; } }
+.period-filter {
+  min-width: 0;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 5px;
+  background: #141312;
+  box-shadow: var(--kaoyan-sunken-shadow);
+  width: fit-content;
+}
+
+button {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--kaoyan-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  color: var(--kaoyan-text);
+}
+
+button.selected {
+  background: var(--kaoyan-btn-crimson);
+  border-color: var(--kaoyan-gold-line);
+  color: #f2e5cb;
+  font-weight: 600;
+  box-shadow: var(--kaoyan-btn-shadow);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--kaoyan-primary);
+  outline-offset: 2px;
+}
+
+.custom-range {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  max-width: 100%;
+}
+
+.custom-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  min-width: 0;
+}
+
+.custom-range input {
+  font: inherit;
+  color-scheme: dark;
+  color: var(--kaoyan-text);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: #141312;
+  min-width: 0;
+  padding: 6px 10px;
+  height: 36px;
+}
+
+.custom-range input:focus-visible {
+  outline: 2px solid var(--kaoyan-primary);
+  outline-offset: 2px;
+}
+
+.range-error {
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+@media (max-width: 640px) {
+  nav {
+    width: 100%;
+  }
+
+  button {
+    flex: 1;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .custom-range input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
 </style>

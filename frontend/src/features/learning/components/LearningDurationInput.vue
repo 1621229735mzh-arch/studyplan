@@ -101,10 +101,73 @@ defineExpose({ submission })
   </div>
 </template>
 <style scoped>
-.learning-duration { width:100%; min-width:0; }
-.mode { margin-bottom:8px; }
-.clock-row { display:flex; align-items:end; gap:8px; }
-.clock-row label { display:grid; flex:1; min-width:0; gap:2px; font-size:13px; }
-.clock-row input { box-sizing:border-box; width:100%; min-width:0; padding:6px; border:1px solid var(--el-border-color); border-radius:4px; font:inherit; }
-.learning-duration p { margin:4px 0; font-size:12px; line-height:1.6; color:var(--kaoyan-text-secondary); }
+.learning-duration {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 4px;
+  background: var(--kaoyan-sunken-bg);
+  box-shadow: var(--kaoyan-sunken-shadow);
+}
+
+.mode {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.clock-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.clock-row label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+}
+
+.clock-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  color-scheme: dark;
+  color: var(--kaoyan-text);
+  background: #141312;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-row input:focus-visible {
+  outline: 2px solid var(--kaoyan-primary);
+  outline-offset: 1px;
+}
+
+.learning-duration p {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--kaoyan-text-secondary);
+}
+
+.learning-duration strong {
+  color: var(--kaoyan-primary);
+}
+
+@media (max-width: 760px) {
+  .clock-row input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
 </style>

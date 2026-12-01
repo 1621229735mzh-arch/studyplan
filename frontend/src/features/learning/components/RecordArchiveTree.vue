@@ -46,12 +46,309 @@ function monthTitle(value: string) { return `${value.slice(0,4)} 年 ${Number(va
   </div>
 </template>
 <style scoped>
-.archive-reviews { border-top:1px solid var(--kaoyan-border); padding-top:12px; }.archive-reviews h3 { font-size:14px; font-weight:500; }.archive-reviews h4 { margin-top:10px; }
-details { min-width:0; } summary { cursor:pointer; list-style:none; } summary::-webkit-details-marker { display:none; }
-summary::before { content:'›'; float:left; margin-right:10px; color:var(--kaoyan-text-secondary); font-size:20px; line-height:22px; transition:transform .15s; } details[open] > summary::before { transform:rotate(90deg); }
-.archive-month { background:var(--kaoyan-card); border:1px solid var(--kaoyan-border); border-radius:14px; margin:16px 0; overflow:hidden; }.archive-heading { padding:22px 24px; display:flex; align-items:center; gap:12px; }.archive-heading strong { font-size:19px; }.archive-heading span { margin-left:auto; color:var(--kaoyan-text-secondary); font-size:13px; }
-.month-content { padding:0 24px 20px; }.archive-week { border-top:1px solid var(--kaoyan-border); }.archive-week > summary { padding:20px 0; }.archive-week strong { font-size:15px; }.week-content { padding-left:20px; }.archive-day { border:1px solid var(--kaoyan-border); border-radius:10px; margin-bottom:12px; }.archive-day > summary { padding:16px; }.day-heading { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; }.day-heading strong { font-size:14px; }.day-heading span,.day-amounts { font-size:12px; color:var(--kaoyan-text-secondary); }.day-amounts { margin-top:10px; display:flex; flex-wrap:wrap; gap:8px 20px; }.day-content { padding:0 16px 12px; }
-.archive-group { border-top:1px solid var(--kaoyan-border); }.archive-group > summary { padding:14px 0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }.archive-group strong { font-size:14px; overflow-wrap:anywhere; }.archive-group summary > span:last-child { margin-left:auto; font-size:12px; color:var(--kaoyan-text-secondary); }.group-subject { color:var(--kaoyan-primary); font-size:12px; background:var(--kaoyan-surface); padding:3px 8px; border-radius:6px; }
-.archive-record { display:flex; justify-content:space-between; gap:12px; background:var(--kaoyan-surface); padding:14px; margin:6px 0; border-radius:8px; }.archive-record > div:first-child { min-width:0; }.archive-record h4 { font-size:13px; margin:0 0 8px; font-weight:500; overflow-wrap:anywhere; }.archive-record p { margin:6px 0 0; font-size:12px; color:var(--kaoyan-text-secondary); }.record-note { white-space:pre-wrap; overflow-wrap:anywhere; }.record-actions { display:flex; flex-shrink:0; align-items:flex-start; }.record-actions :deep(.el-button) { margin:0; padding:5px; font-size:12px; }
-@media(max-width:640px) { .archive-heading { flex-wrap:wrap; padding:18px 16px; }.archive-heading span { width:100%; margin:0 0 0 22px; font-size:12px; }.month-content { padding:0 12px 12px; }.archive-week > summary { padding:16px 4px; }.week-content { padding-left:4px; }.day-heading span { width:100%; }.archive-group summary > span:last-child { width:100%; margin:0; }.archive-record { flex-wrap:wrap; }.record-actions { margin-left:auto; } }
+.archive-reviews {
+  border-top: 1px dashed var(--kaoyan-border);
+  margin-top: 10px;
+  padding-top: 12px;
+}
+
+.archive-reviews h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kaoyan-primary);
+  margin: 0 0 8px;
+  letter-spacing: 0.6px;
+}
+
+.archive-reviews h4 {
+  margin-top: 6px;
+}
+
+details {
+  min-width: 0;
+}
+
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: '›';
+  float: left;
+  margin-right: 9px;
+  color: var(--kaoyan-text-muted);
+  font-size: 18px;
+  line-height: 22px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+  color: var(--kaoyan-primary);
+}
+
+.archive-month {
+  background: var(--kaoyan-relief-bg);
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-top: 2px solid rgba(196, 164, 107, 0.44);
+  border-radius: 4px;
+  margin: 14px 0;
+  overflow: hidden;
+  box-shadow: var(--kaoyan-relief-shadow);
+}
+
+.archive-heading {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.archive-heading strong {
+  font-family: var(--kaoyan-display-font);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.archive-heading span {
+  margin-left: auto;
+  color: var(--kaoyan-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-content {
+  padding: 0 22px 18px;
+}
+
+.archive-week {
+  border-top: 1px solid var(--kaoyan-border);
+}
+
+.archive-week > summary {
+  padding: 15px 0;
+}
+
+.archive-week strong {
+  font-size: 14px;
+  color: var(--kaoyan-text);
+}
+
+.week-content {
+  padding-left: 16px;
+  border-left: 2px solid var(--kaoyan-gold-line);
+  margin-left: 4px;
+}
+
+.archive-day {
+  position: relative;
+  border: 1px solid var(--kaoyan-border);
+  border-radius: 4px;
+  background: var(--kaoyan-sunken-bg);
+  box-shadow: var(--kaoyan-sunken-shadow);
+  margin-bottom: 10px;
+}
+
+.archive-day::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #e4c688 0%, #8c6e42 68%, #3c2b16 100%);
+  border: 1px solid #1a140d;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+.archive-day > summary {
+  padding: 14px 16px;
+}
+
+.day-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.day-heading strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-heading span,
+.day-amounts {
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+}
+
+.day-amounts {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.day-amounts > span {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: var(--kaoyan-surface);
+  border: 1px solid rgba(168, 144, 122, 0.14);
+  font-size: 11px;
+}
+
+.day-content {
+  padding: 0 16px 12px;
+}
+
+.archive-group {
+  border-top: 1px solid var(--kaoyan-border);
+}
+
+.archive-group > summary {
+  padding: 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.archive-group strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.archive-group summary > span:last-child {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.group-subject {
+  color: var(--kaoyan-gold-bright);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--kaoyan-gold-soft);
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+
+.archive-record {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: #1f1d1b;
+  border: 1px solid var(--kaoyan-border);
+  padding: 12px 14px;
+  margin: 6px 0;
+  border-radius: 4px;
+}
+
+.archive-record > div:first-child {
+  min-width: 0;
+}
+
+.archive-record h4 {
+  font-size: 14px;
+  margin: 0 0 6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.archive-record p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-top: 4px;
+  color: var(--kaoyan-text);
+}
+
+.record-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.record-actions :deep(.el-button) {
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  min-height: 32px;
+}
+
+@media (max-width: 640px) {
+  .archive-heading {
+    flex-wrap: wrap;
+    padding: 15px 14px;
+  }
+
+  .archive-heading span {
+    width: 100%;
+    margin: 0 0 0 20px;
+    font-size: 12px;
+  }
+
+  .month-content {
+    padding: 0 12px 12px;
+  }
+
+  .archive-week > summary {
+    padding: 14px 2px;
+  }
+
+  .week-content {
+    padding-left: 10px;
+    margin-left: 2px;
+  }
+
+  .archive-day::before {
+    left: -15px;
+  }
+
+  .archive-day > summary {
+    padding: 12px;
+  }
+
+  .day-content {
+    padding: 0 12px 10px;
+  }
+
+  .day-heading span {
+    width: 100%;
+  }
+
+  .archive-group summary > span:last-child {
+    width: 100%;
+    margin: 0;
+  }
+
+  .archive-record {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .record-actions {
+    margin-left: auto;
+  }
+}
 </style>

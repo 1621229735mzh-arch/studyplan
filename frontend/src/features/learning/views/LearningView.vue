@@ -11,6 +11,7 @@ import { useCatalogStore } from '@/stores/catalog'
 import { createLearningRecord, deleteLearningRecord, getRecordArchive, updateLearningRecord } from '../api'
 import RecordEditorForm from '../components/RecordEditorForm.vue'
 import RecordArchiveTree from '../components/RecordArchiveTree.vue'
+import ConstellationHeatmap from '../components/ConstellationHeatmap.vue'
 import RecordClassificationDialog from '../components/RecordClassificationDialog.vue'
 import type { LearningRecord, LearningRecordFormSubmission, LearningRecordTaskOption, RecordArchive } from '../types'
 
@@ -117,7 +118,10 @@ onBeforeUnmount(() => { request++ })
     <div class="section-heading"><div><h2>月份足迹</h2><p>{{ rangeLabel }}</p></div><span v-if="archive && !loading && !error && online" class="workspace-note">{{ archive.stats.learningDays }} 天 · {{ archive.stats.recordCount }} 次学习<template v-if="archive.stats.reviewRecordCount"> · {{ archive.stats.reviewRecordCount }} 次复习记录</template></span></div>
     <div v-if="!online" class="workspace-empty"><h3>联网后查看完整记录</h3><p>离线时可以查看已同步的今日、本周计划和进度概览。</p><RouterLink to="/progress">查看进度快照 ↗</RouterLink></div>
     <div v-else-if="loading" class="workspace-loading" role="status">正在整理学习记录…</div>
-    <RecordArchiveTree v-else-if="archive?.months.length" :months="archive.months" :readonly="submitting || !online" @edit="openEdit" @delete="remove" @classify="classifying = $event" />
+    <template v-else-if="archive?.months.length">
+      <ConstellationHeatmap :months="archive.months" />
+      <RecordArchiveTree :months="archive.months" :readonly="submitting || !online" @edit="openEdit" @delete="remove" @classify="classifying = $event" />
+    </template>
     <div v-else-if="!error" class="workspace-empty"><h3>这段时间还没有学习或复习记录</h3><p>实际学习或复习后，会自动汇入对应月份、周和日期。</p><ElButton type="primary" @click="openCreate">补记学习</ElButton></div>
     <footer class="workspace-footer"><span>学习记录决定实际进度，修改后会同步更新。</span><div><RouterLink to="/progress">查看学习进度 ↗</RouterLink><ElButton text :disabled="!online || loading" @click="loadRecords">刷新</ElButton></div></footer>
     <RecordClassificationDialog :record="classifying" @close="classifying = null" @saved="loadRecords" />

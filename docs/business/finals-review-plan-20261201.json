@@ -1,0 +1,1104 @@
+{
+  "schemaVersion": 3,
+  "planId": "finals-four-courses-20261201",
+  "title": "四科期末复习 · 逐日计划",
+  "startDate": "2026-12-01",
+  "endDate": "2027-01-03",
+  "goals": [
+    {
+      "key": "微机原理",
+      "subject": "微机原理",
+      "title": "微机原理期末复习",
+      "description": "按指定资料独立做题、核对与订正；不虚构首次学习量。完整题单与答案见主线顶部的期末计划入口。",
+      "startDate": "2026-12-01",
+      "endDate": "2027-01-03"
+    },
+    {
+      "key": "数据库",
+      "subject": "数据库",
+      "title": "数据库期末复习",
+      "description": "按指定资料独立做题、核对与订正；不虚构首次学习量。完整题单与答案见主线顶部的期末计划入口。",
+      "startDate": "2026-12-01",
+      "endDate": "2027-01-03"
+    },
+    {
+      "key": "数据挖掘",
+      "subject": "数据挖掘",
+      "title": "数据挖掘期末复习",
+      "description": "按指定资料独立做题、核对与订正；不虚构首次学习量。完整题单与答案见主线顶部的期末计划入口。",
+      "startDate": "2026-12-01",
+      "endDate": "2027-01-03"
+    },
+    {
+      "key": "计算机网络",
+      "subject": "计算机网络",
+      "title": "计算机网络期末复习",
+      "description": "按指定资料独立做题、核对与订正；不虚构首次学习量。完整题单与答案见主线顶部的期末计划入口。",
+      "startDate": "2026-12-01",
+      "endDate": "2027-01-03"
+    }
+  ],
+  "months": [
+    {
+      "month": "2026-12",
+      "title": "四科期末复习与闭卷自测",
+      "description": "12月1—25日完成固定任务，20个学习日共47小时10分钟。26—27日补进度，28日起机动；新课按实际课表插入，不预造排期。"
+    },
+    {
+      "month": "2027-01",
+      "title": "考前机动",
+      "description": "1月1—3日按实际考表与薄弱点选做；进度正常可休息，不创建固定任务。"
+    }
+  ],
+  "weeks": [
+    {
+      "startDate": "2026-11-30",
+      "title": "第一周：基础与典型计算",
+      "description": "11小时25分钟；地址换算、基础SQL、预处理、CRC和滑动窗口。周六常规复习，周日休息或补一个漏做单元。"
+    },
+    {
+      "startDate": "2026-12-07",
+      "title": "第二周：扩展与分类",
+      "description": "12小时；存储器片选、子查询、分类和VLSM。周六机动，周日休息。"
+    },
+    {
+      "startDate": "2026-12-14",
+      "title": "第三周：接口、规范化与路由",
+      "description": "12小时50分钟；8259／8255／8253、闭包与分解、关联分析及IP路由。周六机动，周日休息。"
+    },
+    {
+      "startDate": "2026-12-21",
+      "title": "第四周：闭卷自测与订正",
+      "description": "10小时55分钟；周二至周五每天一科闭卷自测，按实际考表调整到考前至少两天。周末机动。"
+    },
+    {
+      "startDate": "2026-12-28",
+      "title": "第五周：考前机动",
+      "description": "12月28日至1月3日均为机动，只按实际缺口、新划范围或临近考试选做，服从真实考表。"
+    }
+  ],
+  "tasks": [
+    {
+      "key": "finals-20261201-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 8086 地址和标志位",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "先用第 1 章 PDF 第 93 页认微机硬件框图，再读第 2 章 PDF 第 7–27 页的寄存器、标志位、奇偶体和段地址。遮住答案，重算第 16 页标志位、第 24–25 页从地址 7 取一个字、第 26 页把 6832H:1280H 换算成物理地址。核对物理地址、A0／BHE 和总线周期。 微机第 1 章 · 微机第 2 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261201-2",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · E-R 图和三级模式",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 2 次课 PDF 第 15 页、第 3 次课 PDF 第 14、20 页。闭卷画学生选课 E-R 图并标联系基数，再画三级模式，写出两级映像各保证哪种数据独立性。 数据库第 2 次课 · 数据库第 3 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261201-3",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 分层与跨网封装",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看 ch02 第 14、42 页的分层和封装图，遮住第 50–53 页，重画一条跨路由器的路径，逐跳标源／目的 MAC 和 IP，写出端口号标识什么。 计网 ch02",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261202-1",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · KDD、数据类型和质量",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §1.1、§1.4（印刷第 2、4–6 页）及 §2.1–2.2（第 14–26 页，重点看属性类型、缺失与噪声）。闭书画 KDD 流程，做第 2 章第 2 题任选 4 小问，另做第 12 题 (a)–(c)。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261202-2",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 8086／8088 主存读时序",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "用第 2 章 PDF 第 41 页对比 8086 与 8088 的地址／数据线和 M/IO 信号。对照第 42 页的 8088 时序，遮住第 43–44 页画一次带等待周期 Tw 的主存读时序，标出 ALE、RD 和 READY。 微机第 2 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261202-3",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 汉明距离与 CRC",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看 ch10 第 27–28、35、61–63 页。先重算第 27 页表 10.1 的最小汉明距离，再做第 35 页已知最小距离时的检错／纠错题。照第 61–63 页手算一遍 CRC，写出发送码字和接收端的校验余数。 计网 ch10",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261203-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 关系代数",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 4 次课 PDF 第 25–26 页做一个选择或投影小问，再做第 5 次课 PDF 第 17–19 页两题，手写「同时选 C2 和 C4」与「未选 C2」的表达式。 数据库第 4 次课 · 数据库第 5 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261203-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 分箱和规范化",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §2.3（印刷第 27–38 页，重点第 34–38 页）。做文末数据挖掘补练里的 12 个数等深分箱题，再算 min–max、z-score 和小数定标各一次。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261204-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 8086 汇编循环与条件跳转",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 3 章 PDF 第 24–32、35–54、61–69 页。把第 53 页用 EDI／ECX 写的数组求和例改成 16 位 8086 写法，参照第 26 页程序模板初始化 DS，用 SI／CX 完成循环。再做第 65 页的两种跳转判断，并从第 66 页任选一种状态位检查写出掩码。 微机第 3 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261204-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · ARQ 与 CSMA/CD",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看 ch11 第 53、60 页后闭卷画 GBN、SR 的丢帧时序，写明各重传哪些帧。做 ch12 第 29 页最短帧长题，再将单程传播时延改成 20 μs 重算。 计网 ch11 · 计网 ch12",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261205-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 建表、分组和连接",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "第 6 次课 PDF 第 10 页手写 SC 表和联合主码。第 7 次课 PDF 第 10 页写一次空值筛选，第 19 页做例 31 的分组筛选，第 26 页做例 35 的左外连接。核对 WHERE／HAVING 的位置，并确认未选课学生仍保留。 数据库第 6 次课 · 数据库第 7 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261205-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 相似度与 OLAP",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §2.4.1–2.4.5（印刷第 39–46 页）和 §3.4（第 79–84 页）。重算例 2.17、2.18，再做印刷第 56 页的第 2 章第 18(a) 题。按印刷第 87 页的第 3 章第 16 题，用表 3-14 构造数据立方体，判断稀疏性并列出空单元。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261207-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · DIV、堆栈和端口",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 3 章 PDF 第 74–87、97–100、120–125 页。做第 87 页 DIV 填空，画第 100 页栈帧，照第 125 页各手写一条 IN、OUT。 微机第 3 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261207-2",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 相关子查询与双重 NOT EXISTS",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读第 8 次课 PDF 第 8、16、18–19 页。手写例 40、44、45。例 40 的题干写「超过」，按严格大于用 >，课件示例写的是 >=，可以用一条等于平均分的记录比较结果。例 44 查没选 1 号课的人，例 45 查选修全部课程的人。 数据库第 8 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261207-3",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 以太网、WLAN、交换机与 VLAN",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "先做 ch13 第 12 页的三个目的 MAC 地址分类。按 ch14 第 16–17、25–27 页默画 RTS／CTS／DATA／ACK。做 ch15 第 32 页交换机自学习并用第 33 页核对，再按第 82、88 页标出 VLAN 广播域和 Trunk 标签。 计网 ch13 · 计网 ch14 · 计网 ch15",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261208-1",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 决策树划分",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §4.1–4.3.5（印刷第 89–102 页，重点第 96–101 页）。做印刷第 122 页第 2(a)(c)(d) 题，分别求整个样本集、按性别划分和按车型多路划分的 Gini。熵和信息增益按同页第 3(a)(b) 题练，数据在第 123 页表 4-8。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261208-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 子网四项计算",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做 ch19 第 25–26 页的子网题及第 53 页的地址块题。按第 26 页的 192.166.130.0/27 做两个自练地址 192.166.130.33、192.166.130.66，各写掩码、网络地址、广播地址和可用主机范围。 计网 ch19",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261209-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 更新、视图和权限",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "第 9 次课 PDF 第 8、11 页任选一道 UPDATE 或 DELETE 原题手写，再用第 27 页写带 WITH CHECK OPTION 的视图。对照第 10 次课 PDF 第 26–28 页，画授权与级联回收的权限链。 数据库第 9 次课 · 数据库第 10 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261209-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 混淆矩阵与 ROC",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §4.4–4.5（印刷第 106–116 页）及 §5.7.1–5.7.3（第 180–185 页）。做印刷第 198 页第 5 章第 17(b) 题，用表 5-14 的全部 10 条记录。对 M1，概率严格大于 0.5 才判正，列混淆矩阵，算精确率、召回率、F1 和这个阈值对应的 ROC 点。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261209-3",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 总线驱动和译码",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 4 章 PDF 第 12–42 页中的三态驱动。闭卷做第 31–33 页例 1，写译码和使能条件，画出 74LS245 的方向与使能。 微机第 4 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261210-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · SRAM 扩展和片选",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读第 5 章 PDF 第 67–80 页。做第 68 页例 1 第（1）问，列容量、芯片数及地址范围，再画片选、数据线和读写控制。对照第 76–80 页例 2，标出换 8088 后的地址线与片选变化。 微机第 5 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261210-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · CIDR、VLSM 和 NAT",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做 ch19 第 50 页前缀填空，从第 60–64 页 ISP 分配例中选两组算前缀和地址块边界，最后依第 70 页的图写一条内外地址及端口的 NAT 映射。 计网 ch19",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261211-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 主外码与 CHECK",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "第 11 次课 PDF 第 13 页手写外码与删除规则，再从第 15、17 页选一条 CHECK 约束。留 10 分钟闭卷重写一道本周做错的连接题或子查询。 数据库第 11 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261211-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · kNN、朴素贝叶斯和决策树专项",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §5.2、§5.3.1–5.3.3（印刷第 137–145 页）。做第 5 章第 7(a)–(d) 题与第 13(a) 题的 1、3、5 近邻，再做第 4 章第 3(a)–(e) 题，写全节点计数与划分步骤。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261214-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 查询 I/O 和 DMA",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 6 章 PDF 第 10–12、124–125 页。闭卷写 BUSY／STB 查询循环，标状态、数据和选通端口，再沿 8237 框图画出一次外设到内存的路径。 微机第 6 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261214-2",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 函数依赖、范式、闭包和候选码",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "第 12 次课 PDF 第 12–17 页用 SLC 画依赖。第 13 次课 PDF 第 7、17 页做 STJ 范式判断和闭包题，再从第 14–15 次课 PDF 第 8–11 页选一道，求全部候选码并检查最小性。 数据库第 12 次课 · 数据库第 13 次课 · 数据库第 14–15 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261214-3",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · IPv4 首部与分片",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做 ch20 第 40 页原题，算首部长度、总长度、数据长度、TTL，判断是否分片并验算首部校验和。再做第 47–49 页例 20.7–20.9，分别判断分片位置、把偏移换成字节序号，以及求首末字节编号。 计网 ch20",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261215-1",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · Apriori 连接、剪枝和计数",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §6.1–6.2.3（印刷第 202–210 页）。做第 6 章第 2(a)(b) 题、第 8(a) 题的前 3 层，分三栏写候选集、计数与频繁项集。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261215-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · ARP、ICMP 和 IGMP",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看 ch21 第 8–9、27–31、35–37 页。闭卷画跨网时向默认网关发 ARP 的过程，写出 ping 和 traceroute 的应答区别，最后用一句话说明 IGMP 的用途。 计网 ch21",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261216-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 向量表与 8259",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "看第 6 章 PDF 第 38–45、50–57 页。做第 40 页 IR 与中断类型号换算，遮住第 50–51 页重写初始化，算向量表项地址。最后写出屏蔽字以及手动 EOI 与 IRET 的顺序。 微机第 6 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261216-2",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 最小函数依赖集",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做第 14–15 次课 PDF 第 4 页例题。依次拆右部、删左部冗余属性、删冗余依赖。按第 5 页方法，用闭包验证所得依赖集与原集等价。 数据库第 14–15 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261216-3",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 关联规则与极大、闭频繁项集",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §6.3–6.4（印刷第 215–220 页）。按印刷第 252–253 页第 9(a)(b) 题走一遍哈希树，列出访问的叶节点和匹配的候选项集。再用第 11 题的项集格选 5 个节点分类。规则生成用第 8 题事务表，从 {a,d,e} 列候选规则并算支持度和置信度。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261217-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 8255、8253",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "第 7 章 PDF 第 17–24 页先算 8255 端口地址，再选一道打印机接口推方式字与 C 口置位字。按第 42–44 页例 1 独立写 8253 控制字、计数初值及低高字节写入顺序。 微机第 7 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261217-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 最长前缀匹配与路由计算",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做 ch22 第 14 页最长前缀匹配、第 31 页 Dijkstra 和第 66 页 RIP 表更新。用第 62–64 页复核 RIP 的距离向量，第 81–83 页复核 OSPF 的链路状态和最短路径树，第 118、124 页复核 BGP 的前缀、AS 路径和下一跳。 计网 ch22",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261218-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · Chase、无损与依赖保持",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做第 14–15 次课 PDF 第 17–20 页的 Chase 例题，从空表起写每一步。再做第 21–22 页 STJ 分解题，分别给出无损连接和依赖保持的结论与依据。 数据库第 14–15 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261218-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · FP-growth 与 Apriori 对照",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "读中文版 §6.6（印刷第 223–228 页）。用图 6-24 的事务重画 FP 树，按印刷第 226–227 页图 6-26、6-27 写后缀 e 的前缀路径和条件 FP 树。用同一事务表和最小支持度计数 2 做 Apriori，只核对含 e 的频繁项集。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261221-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 键盘、数码管和 A/D／D/A",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做第 8 章 PDF 第 38–42 页综合例 1，推 8255 端口和方式字，画扫描到显示的流程。重写第 63–64 页 DAC 锯齿波循环，用第 76–80 页画 AD574 启动、查忙和两次读数的步骤。 微机第 8 章",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261221-2",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · DNS、HTTP、邮件和 FTP",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "默画 ch25 第 25–29 页的 DNS 查询过程。用 ch27 第 52–58 页拆解 GET／POST，说明持久连接复用什么。按 ch26 第 24–26、46–60 页画邮件路径，并标出 FTP 控制与数据连接。 计网 ch25 · 计网 ch26 · 计网 ch27",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261221-3",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 新课代表题",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "有老师新指定的题就闭卷写一道。否则重写第 8 次课 PDF 第 18–19 页的双重 NOT EXISTS，再用第 14–15 次课 PDF 第 22 页口述分解判定依据。 数据库第 8 次课 · 数据库第 14–15 次课",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261222-1",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 闭卷自测",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做文末 50 分钟闭卷自测的全部四题，涉及关系代数、SQL、约束和规范化。最后 10 分钟标出两道最需要重做的题。 数据库自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261222-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 已讲新课或指定回练",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "有新课就按文末数据挖掘补练找对应的中文小节，做老师强调的一题。若讲了 K 均值，读 §8.1–8.2.2（印刷第 306–316 页），用课堂给定的点与初始质心做一轮分配和更新。若课堂没有给数值题，做印刷第 347–348 页第 8 章第 6(a) 题，画出一种划分并指出两个质心的大致位置。若暂时没有需要补的新专题，重做第 4 章第 3 题和第 6 章第 8(a) 题中各一个做错的小问。 中文版标注教材",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261223-1",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 闭卷自测",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做文末 50 分钟闭卷自测的六题，最后 10 分钟对答案，标出最容易丢分的两类步骤。 微机原理自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261223-2",
+      "subject": "数据库",
+      "unit": "题",
+      "title": "数据库 · 自测订正",
+      "goalKey": "数据库",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "闭卷重做昨天最薄弱的两题。若自测均做对，就重写「没选 2 号课程的学生」和 STJ 分解判定题。最后写一页速记，保留易漏的连接条件、闭包与分解步骤。 数据库自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261224-1",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 闭卷自测",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做文末 60 分钟闭卷自测的五题，按 10、15、10、10、15 分钟分配。写出中间过程，收卷时标出卡住或不确定的步骤。 数据挖掘自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261224-2",
+      "subject": "微机原理",
+      "unit": "题",
+      "title": "微机原理 · 自测订正",
+      "goalKey": "微机原理",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "闭卷重做昨天标出的两题。若没有错题，就重算自测第 3 题的 SRAM 全地址译码和第 5 题的 8253 初值。把有效电平、控制字、写入顺序各记一条。 微机原理自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261225-1",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 闭卷自测",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做文末 50 分钟闭卷自测的六题，最后 10 分钟初订正，标出两个值得隔段时间再做的步骤。 计算机网络自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261225-2",
+      "subject": "数据挖掘",
+      "unit": "题",
+      "title": "数据挖掘 · 自测订正",
+      "goalKey": "数据挖掘",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "把昨天的错题按失分步骤各重算一题。若没有错题，重做自测第 2 题的划分指标和第 5 题的剪枝与条件模式基。最后留 15 分钟写一页公式与步骤。 数据挖掘自测",
+        "flexibleMinutes": 0
+      }
+    },
+    {
+      "key": "finals-20261225-3",
+      "subject": "计算机网络",
+      "unit": "题",
+      "title": "计算机网络 · 自测订正",
+      "goalKey": "计算机网络",
+      "plannedAmount": null,
+      "activity": {
+        "mode": "RECAP",
+        "description": "做完上面的数据挖掘订正后，再闭卷重做计网两道错题。若自测均做对，重做第 3 题 VLSM 和第 5 题最长前缀匹配。 计算机网络自测",
+        "flexibleMinutes": 0
+      }
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-01",
+      "items": [
+        {
+          "taskKey": "finals-20261201-1",
+          "amount": null,
+          "estimatedMinutes": 50
+        },
+        {
+          "taskKey": "finals-20261201-2",
+          "amount": null,
+          "estimatedMinutes": 40
+        },
+        {
+          "taskKey": "finals-20261201-3",
+          "amount": null,
+          "estimatedMinutes": 35
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "items": [
+        {
+          "taskKey": "finals-20261202-1",
+          "amount": null,
+          "estimatedMinutes": 55
+        },
+        {
+          "taskKey": "finals-20261202-2",
+          "amount": null,
+          "estimatedMinutes": 45
+        },
+        {
+          "taskKey": "finals-20261202-3",
+          "amount": null,
+          "estimatedMinutes": 50
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "items": [
+        {
+          "taskKey": "finals-20261203-1",
+          "amount": null,
+          "estimatedMinutes": 55
+        },
+        {
+          "taskKey": "finals-20261203-2",
+          "amount": null,
+          "estimatedMinutes": 60
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "items": [
+        {
+          "taskKey": "finals-20261204-1",
+          "amount": null,
+          "estimatedMinutes": 70
+        },
+        {
+          "taskKey": "finals-20261204-2",
+          "amount": null,
+          "estimatedMinutes": 70
+        }
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "items": [
+        {
+          "taskKey": "finals-20261205-1",
+          "amount": null,
+          "estimatedMinutes": 75
+        },
+        {
+          "taskKey": "finals-20261205-2",
+          "amount": null,
+          "estimatedMinutes": 80
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "items": []
+    },
+    {
+      "date": "2026-12-07",
+      "items": [
+        {
+          "taskKey": "finals-20261207-1",
+          "amount": null,
+          "estimatedMinutes": 55
+        },
+        {
+          "taskKey": "finals-20261207-2",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261207-3",
+          "amount": null,
+          "estimatedMinutes": 60
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "items": [
+        {
+          "taskKey": "finals-20261208-1",
+          "amount": null,
+          "estimatedMinutes": 65
+        },
+        {
+          "taskKey": "finals-20261208-2",
+          "amount": null,
+          "estimatedMinutes": 55
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "items": [
+        {
+          "taskKey": "finals-20261209-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261209-2",
+          "amount": null,
+          "estimatedMinutes": 55
+        },
+        {
+          "taskKey": "finals-20261209-3",
+          "amount": null,
+          "estimatedMinutes": 45
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "items": [
+        {
+          "taskKey": "finals-20261210-1",
+          "amount": null,
+          "estimatedMinutes": 75
+        },
+        {
+          "taskKey": "finals-20261210-2",
+          "amount": null,
+          "estimatedMinutes": 60
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "items": [
+        {
+          "taskKey": "finals-20261211-1",
+          "amount": null,
+          "estimatedMinutes": 45
+        },
+        {
+          "taskKey": "finals-20261211-2",
+          "amount": null,
+          "estimatedMinutes": 85
+        }
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "items": []
+    },
+    {
+      "date": "2026-12-13",
+      "items": []
+    },
+    {
+      "date": "2026-12-14",
+      "items": [
+        {
+          "taskKey": "finals-20261214-1",
+          "amount": null,
+          "estimatedMinutes": 45
+        },
+        {
+          "taskKey": "finals-20261214-2",
+          "amount": null,
+          "estimatedMinutes": 75
+        },
+        {
+          "taskKey": "finals-20261214-3",
+          "amount": null,
+          "estimatedMinutes": 55
+        }
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "items": [
+        {
+          "taskKey": "finals-20261215-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261215-2",
+          "amount": null,
+          "estimatedMinutes": 45
+        }
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "items": [
+        {
+          "taskKey": "finals-20261216-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261216-2",
+          "amount": null,
+          "estimatedMinutes": 50
+        },
+        {
+          "taskKey": "finals-20261216-3",
+          "amount": null,
+          "estimatedMinutes": 60
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "items": [
+        {
+          "taskKey": "finals-20261217-1",
+          "amount": null,
+          "estimatedMinutes": 85
+        },
+        {
+          "taskKey": "finals-20261217-2",
+          "amount": null,
+          "estimatedMinutes": 85
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "items": [
+        {
+          "taskKey": "finals-20261218-1",
+          "amount": null,
+          "estimatedMinutes": 65
+        },
+        {
+          "taskKey": "finals-20261218-2",
+          "amount": null,
+          "estimatedMinutes": 85
+        }
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "items": []
+    },
+    {
+      "date": "2026-12-20",
+      "items": []
+    },
+    {
+      "date": "2026-12-21",
+      "items": [
+        {
+          "taskKey": "finals-20261221-1",
+          "amount": null,
+          "estimatedMinutes": 75
+        },
+        {
+          "taskKey": "finals-20261221-2",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261221-3",
+          "amount": null,
+          "estimatedMinutes": 35
+        }
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "items": [
+        {
+          "taskKey": "finals-20261222-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261222-2",
+          "amount": null,
+          "estimatedMinutes": 65
+        }
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "items": [
+        {
+          "taskKey": "finals-20261223-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261223-2",
+          "amount": null,
+          "estimatedMinutes": 55
+        }
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "items": [
+        {
+          "taskKey": "finals-20261224-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261224-2",
+          "amount": null,
+          "estimatedMinutes": 40
+        }
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "items": [
+        {
+          "taskKey": "finals-20261225-1",
+          "amount": null,
+          "estimatedMinutes": 60
+        },
+        {
+          "taskKey": "finals-20261225-2",
+          "amount": null,
+          "estimatedMinutes": 50
+        },
+        {
+          "taskKey": "finals-20261225-3",
+          "amount": null,
+          "estimatedMinutes": 35
+        }
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "items": []
+    },
+    {
+      "date": "2026-12-27",
+      "items": []
+    },
+    {
+      "date": "2026-12-28",
+      "items": []
+    },
+    {
+      "date": "2026-12-29",
+      "items": []
+    },
+    {
+      "date": "2026-12-30",
+      "items": []
+    },
+    {
+      "date": "2026-12-31",
+      "items": []
+    },
+    {
+      "date": "2027-01-01",
+      "items": []
+    },
+    {
+      "date": "2027-01-02",
+      "items": []
+    },
+    {
+      "date": "2027-01-03",
+      "items": []
+    }
+  ]
+}

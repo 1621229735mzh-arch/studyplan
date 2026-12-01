@@ -13,5 +13,5 @@ withDefaults(defineProps<{ reviews: ReviewProgress[]; available?: boolean }>(), 
   </section>
 </template>
 <style scoped>
-.review-progress { margin:28px 0; }.review-heading,.review-subject { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }.review-heading { margin-bottom:18px; } h2 { margin:0 0 6px; font-size:18px; font-weight:550; } h3 { font-size:14px; font-weight:500; } p { margin:0; font-size:12px; color:var(--kaoyan-text-secondary); } a { font-size:12px; color:var(--kaoyan-primary); text-decoration:none; }.review-empty { padding:24px; border:1px dashed var(--kaoyan-border); border-radius:12px; line-height:1.8; }
+.review-progress { margin:28px 0; }.review-heading,.review-subject { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }.review-heading { margin-bottom:18px; } h2 { margin:0 0 6px; font-family:var(--kaoyan-display-font); font-size:18px; font-weight:700; } h3 { font-family:var(--kaoyan-display-font); font-size:14px; font-weight:600; } p { margin:0; font-size:12px; color:var(--kaoyan-text-secondary); } a { font-size:12px; color:var(--kaoyan-primary); text-decoration:none; }.review-empty { padding:24px; border:1px dashed var(--kaoyan-gold-line-subtle); border-radius:4px; background:rgba(18,17,16,0.58); line-height:1.8; }
 </style>

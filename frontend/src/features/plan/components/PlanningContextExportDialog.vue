@@ -68,7 +68,7 @@ onBeforeUnmount(() => { ++request })
 </template>
 
 <style scoped>
-.context-summary { margin: 16px 0; padding: 12px 16px; background: var(--kaoyan-surface); border: 1px solid var(--kaoyan-border); border-radius: 8px; }
+.context-summary { margin: 16px 0; padding: 12px 16px; background: var(--kaoyan-sunken-bg); border: 1px solid var(--kaoyan-gold-line-subtle); border-radius: 4px; box-shadow: var(--kaoyan-sunken-shadow); }
 .context-summary p { margin: 8px 0; }
 .context-version { overflow-wrap: anywhere; font-size: 12px; color: var(--kaoyan-text-secondary); }
 .context-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }

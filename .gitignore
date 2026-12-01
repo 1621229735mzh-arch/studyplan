@@ -25,6 +25,8 @@ frontend/.vite/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+# Generated local character library; import it with tools/import-character-library.mjs.
+frontend/public/characters/browndust2/
 *.tsbuildinfo
 
 # Local runtime state and backups (do not ignore SQL migration sources)

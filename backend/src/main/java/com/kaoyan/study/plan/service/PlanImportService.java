@@ -80,6 +80,13 @@ public class PlanImportService {
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public PlanImportPreview confirm(PlanImportRequest request) {
+        return importPlan(request).preview();
+    }
+
+    public record ImportResult(PlanImportPreview preview, List<Long> taskIds) {}
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public ImportResult importPlan(PlanImportRequest request) {
         mapper.lock();
         var preview=preview(request.document());
         if (request.previewToken()==null || !MessageDigest.isEqual(preview.previewToken().getBytes(StandardCharsets.UTF_8),
@@ -108,7 +115,7 @@ public class PlanImportService {
             daily.appendImported(day.date(),new DailyItemCreateRequest(taskIds.get(item.taskKey()),item.amount(),PlanSource.IMPORT,item.estimatedMinutes()));
         continuations.create(importId,doc.tasks(),taskIds);
         mapper.touch();
-        return preview;
+        return new ImportResult(preview,List.copyOf(taskIds.values()));
     }
 
     public PlanImportDocument parse(String source) {

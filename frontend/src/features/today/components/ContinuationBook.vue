@@ -34,11 +34,102 @@ const pending = computed(() => props.tasks.filter(t => t.completionPercent < 100
   </li>
 </template>
 <style scoped>
-.book-task{border-top:1px solid var(--kaoyan-border);padding:22px 0}.book-task h3{font-size:14px;margin:0 0 8px;font-weight:500;color:#cbb7df;letter-spacing:.5px}
-ul{list-style:none;padding:0;margin:0}.book-content{margin-top:8px}
-.content-origin{display:inline-block;padding:2px 8px;border:1px solid var(--kaoyan-border);border-radius:4px;font-size:11px;color:var(--kaoyan-text-secondary)}summary{font-size:14px;color:var(--kaoyan-text-secondary);cursor:pointer;padding:10px 0}
-.book-content :deep(.task-row){border-top:0;padding:14px 0 4px}
-.continue-learning{margin-top:12px}.continue-learning p{font-size:13px;color:var(--kaoyan-text-secondary);margin:0 0 10px}
-.carry-note{font-size:12px;line-height:1.6;color:var(--kaoyan-text-secondary);margin:0 0 10px}
-@media(max-width:760px){.book-task{padding:18px 0}.book-task h3{font-size:13px}}
+.book-task {
+  margin: 4px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(154, 128, 86, 0.30);
+  border-left: 3px solid var(--kaoyan-ochre);
+  border-radius: 4px;
+  background: var(--kaoyan-lattice-svg), rgba(18, 16, 14, 0.46);
+  box-shadow: inset 0 0 18px rgba(4, 5, 5, 0.50), 0 4px 12px rgba(0, 0, 0, 0.44);
+}
+
+.book-task h3 {
+  font-family: var(--kaoyan-display-font);
+  font-size: 14px;
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: var(--kaoyan-gold-bright);
+  letter-spacing: 0.4px;
+  line-height: 1.5;
+  text-shadow: var(--kaoyan-chisel-text);
+  overflow-wrap: anywhere;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.book-content {
+  margin-top: 10px;
+}
+
+.content-origin {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 3px;
+  background: #241e17;
+  font-size: 11px;
+  font-weight: 500;
+  color: #cbbda4;
+}
+
+summary {
+  font-size: 13px;
+  color: var(--kaoyan-text-secondary);
+  cursor: pointer;
+  padding: 10px 0 6px;
+}
+
+.book-content :deep(.task-row) {
+  padding: 13px 18px;
+}
+
+.book-content:nth-of-type(even) :deep(.task-row) {
+  background-image: url('../../../assets/theme/parchment-scroll-alt.webp');
+}
+
+.continue-learning {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--kaoyan-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.continue-learning p {
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.carry-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--kaoyan-warning);
+  margin: 0 0 10px;
+}
+
+@media (max-width: 760px) {
+  .book-task {
+    padding: 14px;
+  }
+
+  .continue-learning {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .continue-learning :deep(.el-button) {
+    width: 100%;
+  }
+}
 </style>

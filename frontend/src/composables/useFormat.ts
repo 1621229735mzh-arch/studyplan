@@ -168,26 +168,6 @@ export function amountText(amount?: number | null, unit?: string | null): string
 }
 
 /**
- * 预算类字段展示。
- *
- * 后端用 null 表示“尚未确定预算”，必须显示为“未设置”，不能当作 0。
- */
-export function formatBudget(minutes?: number | null): string {
-  if (minutes === null || minutes === undefined) {
-    return '未设置'
-  }
-  return formatMinutes(minutes)
-}
-
-/** 分钟展示：缺失时使用指定的缺失文案（用于区分“未记录”“未提供”等语义）。 */
-export function formatMinutesOr(minutes: number | null | undefined, missing: string): string {
-  if (minutes === null || minutes === undefined) {
-    return missing
-  }
-  return formatMinutes(minutes)
-}
-
-/**
  * 复习间隔（天）展示。
  *
  * 后端用 null 表示“本人尚未配置该档位的间隔”，必须显示为“未设置”，不能当作 0 天。

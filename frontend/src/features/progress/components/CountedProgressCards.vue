@@ -20,6 +20,80 @@ defineProps<{ activities: CountedProgress[] }>()
   </section>
 </template>
 <style scoped>
-.counted-progress { margin-bottom:28px; }.activity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }.activity-card { border:1px solid var(--kaoyan-border); border-radius:14px; background:var(--kaoyan-card); padding:24px; min-width:0; }.activity-card h3 { margin:8px 0 20px; color:var(--kaoyan-text); font-size:19px; overflow-wrap:anywhere; }.activity-quantity { color:var(--kaoyan-primary); font-size:15px; }.activity-quantity strong { margin-left:8px; font-size:26px; font-weight:550; }.activity-card .workspace-note { line-height:1.7; }
-@media(max-width:760px) { .activity-grid { grid-template-columns:1fr; }.activity-card { padding:20px; } }
+.counted-progress {
+  margin-bottom: 24px;
+}
+
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.activity-card {
+  position: relative;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-top: 2px solid rgba(196, 164, 107, 0.44);
+  border-radius: 4px;
+  background:
+    var(--kaoyan-lattice-svg),
+    var(--kaoyan-relief-bg);
+  padding: 20px 22px;
+  min-width: 0;
+  box-shadow: var(--kaoyan-relief-shadow);
+}
+
+.activity-card > span.workspace-note {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 3px;
+  background: rgba(196, 164, 107, 0.10);
+  color: var(--kaoyan-gold-bright);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+.activity-card h3 {
+  margin: 8px 0 14px;
+  font-family: var(--kaoyan-display-font);
+  color: var(--kaoyan-text);
+  font-size: 17px;
+  font-weight: 700;
+  text-shadow: var(--kaoyan-chisel-text);
+  overflow-wrap: anywhere;
+}
+
+.activity-quantity {
+  color: var(--kaoyan-text-secondary);
+  font-size: 13px;
+  margin: 0 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-quantity strong {
+  margin-left: 6px;
+  font-family: var(--kaoyan-roman-font);
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--kaoyan-gold-bright);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.activity-card .workspace-note {
+  line-height: 1.65;
+  margin: 4px 0 0;
+}
+
+@media (max-width: 760px) {
+  .activity-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .activity-card {
+    padding: 16px;
+  }
+}
 </style>

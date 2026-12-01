@@ -1,77 +1,255 @@
+@font-face {
+  font-family: 'Cinzel';
+  src: url('../assets/fonts/cinzel-latin-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('../assets/fonts/cinzel-latin-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Serif SC UI';
+  src: url('../assets/fonts/noto-serif-sc-ui-700.woff2') format('woff2');
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root,
 html.dark {
   color-scheme: dark;
-  --kaoyan-display-font: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --kaoyan-bg: #131019;
-  --kaoyan-card: #1d1928;
-  --kaoyan-surface: #262032;
-  --kaoyan-text: #eeeaf5;
-  --kaoyan-text-secondary: #b9afc9;
-  --kaoyan-border: #3d344d;
-  --kaoyan-border-strong: #675479;
-  --kaoyan-primary: #c1acec;
-  --kaoyan-primary-soft: #30253f;
-  --kaoyan-on-primary: #231832;
-  --kaoyan-warning: #dcaf7e;
-  --kaoyan-card-radius: 12px;
-  --kaoyan-shadow: 0 8px 28px rgba(6,4,11,.18);
-  --el-color-primary: #b8a0e2;
-  --el-color-primary-light-3: #c9b6ec;
-  --el-color-primary-light-5: #8a75ad;
-  --el-color-primary-light-7: #57436e;
-  --el-color-primary-light-8: #40304f;
-  --el-color-primary-light-9: #2c2239;
-  --el-color-primary-dark-2: #9e84ca;
-  --el-color-success: #a9bbac;
-  --el-color-success-light-3: #b8c7ba;
-  --el-color-success-light-5: #718075;
-  --el-color-success-light-7: #404b43;
-  --el-color-success-light-8: #303b34;
-  --el-color-success-light-9: #232b27;
-  --el-color-warning: #dcaf7e;
-  --el-color-warning-light-5: #8d7155;
-  --el-color-warning-light-7: #574332;
-  --el-color-warning-light-8: #413226;
-  --el-color-warning-light-9: #30271f;
-  --el-color-danger: #e3a0ad;
-  --el-color-danger-light-5: #966471;
-  --el-color-danger-light-7: #5a3743;
-  --el-color-danger-light-8: #432b35;
-  --el-color-danger-light-9: #30212a;
-  --el-color-error: #e3a0ad;
-  --el-color-info: #b1a9bf;
-  --el-color-info-light-7: #494050;
-  --el-color-info-light-8: #37303e;
-  --el-color-info-light-9: #292430;
-  --el-bg-color: var(--kaoyan-card);
-  --el-bg-color-page: var(--kaoyan-bg);
-  --el-bg-color-overlay: #241e30;
+  --kaoyan-roman-font: 'Cinzel', 'Perpetua Titling MT', 'Bookman Old Style', Georgia, serif;
+  --kaoyan-display-font: 'Noto Serif SC UI', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --kaoyan-sans-font: 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* 古典油画物理基底与规范令牌（Z0 底层画布 / Z1 橡木与石板 / Z2 羊皮纸与矿石） */
+  --bg-canvas-base: #110F0D;
+  --bg-canvas-vignette: radial-gradient(circle at 50% 40%, #1F1B17 0%, #12100D 65%, #090807 100%);
+  --bg-sidebar-oak: linear-gradient(180deg, #1A1612 0%, #14110E 55%, #0F0D0B 100%);
+  --bg-panel-stone: linear-gradient(180deg, #1E201F 0%, #161817 100%);
+  --bg-quest-board: linear-gradient(180deg, #211817 0%, #171312 40%, #131110 100%);
+  --bg-parchment-card: radial-gradient(ellipse at 30% 20%, #76644F 0%, #5B4C3B 55%, #43372A 100%);
+  --bg-parchment-hover: radial-gradient(ellipse at 30% 20%, #826E57 0%, #655441 55%, #4B3E30 100%);
+  --bg-stone-slot: linear-gradient(180deg, #252422 0%, #191817 100%);
+  --accent-crimson-active: linear-gradient(180deg, #752B30 0%, #561E22 100%);
+  --accent-crimson-btn: linear-gradient(180deg, #7D3035 0%, #592024 100%);
+  --accent-crimson-border: rgba(184, 118, 92, 0.55);
+  --metal-gold-light: #C4A46B;
+  --metal-bronze-mid: #8C6E42;
+  --metal-bronze-dark: #45351E;
+  --gem-malachite: radial-gradient(circle at 35% 30%, #4E8A6B 0%, #2B543F 60%, #183024 100%);
+  --gem-amethyst: radial-gradient(circle at 35% 30%, #7A5C91 0%, #4A3659 60%, #291D33 100%);
+  --gem-ochre: radial-gradient(circle at 35% 30%, #C27438 0%, #8A4B1E 60%, #4D280E 100%);
+  --text-ivory-primary: #EAE2CE;
+  --text-ivory-secondary: #B5AA96;
+  --text-parchment-ink: #F2EAD7;
+  --text-parchment-sub: #CFC3AC;
+  --text-gold-label: #C4A46B;
+  --text-shadow-ink: 0 1px 2px rgba(0, 0, 0, 0.85);
+
+  --kaoyan-bg: #110F0D;
+  --kaoyan-bg-elevated: #1A1816;
+  --kaoyan-card: #1D1E1D;
+  --kaoyan-surface: #252422;
+  --kaoyan-surface-hover: #302C28;
+  --kaoyan-oak: #1A1612;
+  --kaoyan-oak-deep: #0F0D0B;
+
+  /* 古典矿物颜料与手打锻造金属色系 */
+  --kaoyan-crimson-deep: #3C161A;
+  --kaoyan-crimson: #561E22;
+  --kaoyan-crimson-bright: #8A393F;
+  --kaoyan-crimson-soft: rgba(117, 43, 48, 0.34);
+
+  --kaoyan-bronze-dark: #45351E;
+  --kaoyan-bronze: #8C6E42;
+  --kaoyan-gold: #C4A46B;
+  --kaoyan-gold-bright: #D4B47A;
+  --kaoyan-gold-soft: rgba(196, 164, 107, 0.14);
+  --kaoyan-gold-line: rgba(196, 164, 107, 0.48);
+  --kaoyan-gold-line-subtle: rgba(140, 110, 66, 0.28);
+  --kaoyan-gold-gradient: linear-gradient(90deg, rgba(140, 110, 66, 0.12) 0%, #9E7F50 25%, #C4A46B 50%, #8C6E42 78%, rgba(140, 110, 66, 0.12) 100%);
+
+  /* 天然矿物功能色：孔雀石绿 / 天然紫水晶 / 焦赭石 / 暗普鲁士蓝灰 */
+  --kaoyan-malachite: #4E8A6B;
+  --kaoyan-malachite-plate: linear-gradient(160deg, #243C31 0%, #182921 62%, #121E18 100%);
+  --kaoyan-amethyst: #7A5C91;
+  --kaoyan-amethyst-plate: linear-gradient(160deg, #33253C 0%, #23192A 62%, #19121E 100%);
+  --kaoyan-ochre: #C27438;
+  --kaoyan-ochre-plate: linear-gradient(160deg, #402A18 0%, #2B1C10 62%, #1E140B 100%);
+  --kaoyan-prussian: #557A85;
+  --kaoyan-prussian-plate: linear-gradient(160deg, #1F2D33 0%, #162025 62%, #10171B 100%);
+
+  /* 兼容主色映射 */
+  --kaoyan-violet-deep: #291D33;
+  --kaoyan-violet: #4A3659;
+  --kaoyan-primary: #C4A46B;
+  --kaoyan-primary-bright: #D4B47A;
+  --kaoyan-primary-soft: rgba(196, 164, 107, 0.16);
+  --kaoyan-on-primary: #F2EAD7;
+
+  /* 暗哑羊皮纸象牙暖白与褪色金箔字色 */
+  --kaoyan-text: #EAE2CE;
+  --kaoyan-text-secondary: #B5AA96;
+  --kaoyan-text-muted: #7A7060;
+
+  /* 陈年深褐羊皮纸上的象牙暖白与浅羊皮纸字色 */
+  --kaoyan-ink-dark: #F2EAD7;
+  --kaoyan-ink-medium: #CFC3AC;
+  --kaoyan-ink-muted: #AFA28A;
+
+  /* 物理锻铁与青铜边框 */
+  --kaoyan-border: rgba(148, 126, 92, 0.22);
+  --kaoyan-border-strong: rgba(181, 153, 102, 0.48);
+
+  /* 任务分类与状态语义色（焦赭主线 / 茜素红每日 / 普鲁士蓝支线） */
+  --kaoyan-accent-main: var(--kaoyan-ochre);
+  --kaoyan-accent-main-soft: rgba(194, 135, 56, 0.16);
+  --kaoyan-accent-daily: var(--kaoyan-crimson-bright);
+  --kaoyan-accent-daily-soft: var(--kaoyan-crimson-soft);
+  --kaoyan-accent-side: var(--kaoyan-prussian);
+  --kaoyan-accent-side-soft: rgba(85, 122, 133, 0.18);
+
+  --kaoyan-success: var(--kaoyan-malachite);
+  --kaoyan-warning: var(--kaoyan-ochre);
+  --kaoyan-danger: #9e454e;
+
+  /* 极细微哑光纸张纤维与石材微纹（自然烛光漫反射，无 LED 发光） */
+  --kaoyan-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  --kaoyan-lattice-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 38 38'%3E%3Cpath d='M19 0 L38 19 L19 38 L0 19 Z' fill='none' stroke='%23b59966' stroke-width='0.6' stroke-opacity='0.08'/%3E%3C/svg%3E");
+
+  /* 手打青铜与风化石板 3D 物理厚度体系（柔和倒角与磨损金属过渡，告别生硬 1px 电子线框） */
+  --kaoyan-card-radius: 8px;
+  --kaoyan-inner-radius: 6px;
+  --kaoyan-shadow: 0 18px 42px rgba(4, 4, 4, 0.78), 0 6px 14px rgba(4, 4, 4, 0.68);
+  --kaoyan-shadow-sm: 0 10px 24px rgba(4, 4, 4, 0.68), 0 3px 8px rgba(4, 4, 4, 0.58);
+
+  --kaoyan-relief-bg:
+    var(--kaoyan-paper-grain),
+    linear-gradient(166deg, #252423 0%, #1c1d1e 56%, #161718 100%);
+  --kaoyan-relief-shadow:
+    inset 0 2px 4px rgba(218, 194, 152, 0.18),
+    inset 1px 0 3px rgba(168, 142, 96, 0.12),
+    inset 0 -3px 6px rgba(8, 7, 6, 0.84),
+    inset 0 0 10px rgba(10, 9, 8, 0.56),
+    0 0 0 1px rgba(8, 7, 6, 0.88),
+    0 12px 28px rgba(4, 4, 4, 0.78),
+    0 4px 10px rgba(4, 4, 4, 0.68);
+
+  --kaoyan-sunken-bg:
+    var(--kaoyan-paper-grain),
+    linear-gradient(170deg, #161514 0%, #1c1b19 100%);
+  --kaoyan-sunken-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.84),
+    inset 1.5px 0 4px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 2px rgba(181, 153, 102, 0.18),
+    0 1px 2px rgba(212, 188, 142, 0.08);
+
+  --kaoyan-emboss-badge:
+    inset 1px 1px 2px rgba(232, 212, 170, 0.30),
+    inset -2px -2px 4px rgba(0, 0, 0, 0.80),
+    3px 4px 10px rgba(0, 0, 0, 0.75);
+  --kaoyan-chisel-text: 0 1px 0 rgba(232, 212, 170, 0.12), 0 2px 6px rgba(0, 0, 0, 0.86);
+
+  /* 手打锻铁与做旧青铜按钮底面 */
+  --kaoyan-btn-iron:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #2d2b29 0%, #201f1e 56%, #181716 100%);
+  --kaoyan-btn-iron-hover:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #3a3632 0%, #292623 56%, #1f1d1b 100%);
+  --kaoyan-btn-bronze:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #6b5536 0%, #524028 56%, #3f311e 100%);
+  --kaoyan-btn-bronze-hover:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #7d6440 0%, #614c2f 56%, #4a3a23 100%);
+  --kaoyan-btn-crimson:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #642830 0%, #4c1d23 58%, #391519 100%);
+  --kaoyan-btn-crimson-hover:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #78313a 0%, #5c242b 58%, #461a20 100%);
+  --kaoyan-btn-shadow:
+    inset 0 2px 3px rgba(226, 204, 162, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.68),
+    inset 0 0 5px rgba(10, 9, 8, 0.42),
+    0 0 0 1px rgba(8, 7, 6, 0.80),
+    0 3px 8px rgba(0, 0, 0, 0.60);
+
+  /* Element Plus 暗哑古典手札变量映射（唯一来源） */
+  --el-color-primary: #b59966;
+  --el-color-primary-light-3: #cbb284;
+  --el-color-primary-light-5: #876e47;
+  --el-color-primary-light-7: #4f402b;
+  --el-color-primary-light-8: #382e1f;
+  --el-color-primary-light-9: #261f16;
+  --el-color-primary-dark-2: #947a4f;
+
+  --el-color-success: #4b8a6b;
+  --el-color-success-light-5: #315c47;
+  --el-color-success-light-7: #213d30;
+  --el-color-success-light-8: #192e24;
+  --el-color-success-light-9: #12211a;
+
+  --el-color-warning: #c28738;
+  --el-color-warning-light-5: #7d5724;
+  --el-color-warning-light-7: #4c3516;
+  --el-color-warning-light-8: #362510;
+  --el-color-warning-light-9: #24190b;
+
+  --el-color-danger: #9e454e;
+  --el-color-danger-light-5: #6b2e34;
+  --el-color-danger-light-7: #421d21;
+  --el-color-danger-light-8: #301518;
+  --el-color-danger-light-9: #210f11;
+  --el-color-error: #9e454e;
+
+  --el-color-info: #8c8274;
+  --el-color-info-light-7: #3a3631;
+  --el-color-info-light-8: #2b2824;
+  --el-color-info-light-9: #1f1d1a;
+
+  --el-bg-color: #1d1e1f;
+  --el-bg-color-page: #141516;
+  --el-bg-color-overlay: #222120;
   --el-text-color-primary: var(--kaoyan-text);
-  --el-text-color-regular: #d3cadf;
+  --el-text-color-regular: #cec1a8;
   --el-text-color-secondary: var(--kaoyan-text-secondary);
-  --el-text-color-placeholder: #aaa0b9;
-  --el-text-color-disabled: #776e85;
-  --el-border-color: #51445f;
-  --el-border-color-light: var(--kaoyan-border);
-  --el-border-color-lighter: #322a40;
-  --el-border-color-extra-light: #2a2335;
-  --el-border-color-dark: #6a587c;
-  --el-border-color-darker: #827094;
-  --el-fill-color: #30283d;
-  --el-fill-color-light: #282132;
-  --el-fill-color-lighter: #231d2d;
-  --el-fill-color-extra-light: #201a29;
-  --el-fill-color-dark: #382e46;
-  --el-fill-color-darker: #42364f;
-  --el-fill-color-blank: #1d1928;
-  --el-mask-color: rgba(8,5,14,.78);
-  --el-mask-color-extra-light: rgba(8,5,14,.4);
-  --el-overlay-color-lighter: rgba(5,3,11,.66);
-  --el-disabled-bg-color: #211b2a;
-  --el-disabled-text-color: #81758f;
-  --el-disabled-border-color: #3b3048;
-  --el-border-radius-base: 7px;
-  --el-border-radius-small: 5px;
-  --el-box-shadow-light: 0 6px 24px rgba(4,2,8,.34);
-  --el-box-shadow: 0 12px 40px rgba(4,2,8,.4);
+  --el-text-color-placeholder: #73685a;
+  --el-text-color-disabled: #554d43;
+
+  --el-border-color: rgba(154, 128, 86, 0.28);
+  --el-border-color-light: rgba(154, 128, 86, 0.18);
+  --el-border-color-lighter: rgba(154, 128, 86, 0.10);
+  --el-border-color-extra-light: rgba(154, 128, 86, 0.06);
+  --el-border-color-dark: rgba(181, 153, 102, 0.42);
+  --el-border-color-darker: rgba(181, 153, 102, 0.58);
+
+  --el-fill-color: #292725;
+  --el-fill-color-light: #222120;
+  --el-fill-color-lighter: #1c1c1c;
+  --el-fill-color-extra-light: #171717;
+  --el-fill-color-dark: #33302d;
+  --el-fill-color-darker: #3d3935;
+  --el-fill-color-blank: #151413;
+
+  --el-mask-color: rgba(8, 8, 8, 0.84);
+  --el-mask-color-extra-light: rgba(8, 8, 8, 0.52);
+  --el-overlay-color-lighter: rgba(8, 8, 8, 0.76);
+  --el-disabled-bg-color: #191817;
+  --el-disabled-text-color: #5e564c;
+  --el-disabled-border-color: rgba(154, 128, 86, 0.12);
+
+  --el-border-radius-base: 4px;
+  --el-border-radius-small: 3px;
+  --el-box-shadow-light: 0 12px 30px rgba(4, 4, 4, 0.72);
+  --el-box-shadow: 0 24px 64px rgba(4, 4, 4, 0.86);
 }

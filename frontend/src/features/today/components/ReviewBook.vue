@@ -39,7 +39,79 @@ const completed = computed(() => props.tasks.filter(t => t.completionPercent >= 
 </template>
 
 <style scoped>
-.review-book{padding:18px 0;border-top:1px solid var(--kaoyan-border)}h4{font-size:15px;margin:0 0 10px;color:#cbb7df;overflow-wrap:anywhere}ul{padding:0;list-style:none;margin:0}
-.review-queue-note,.review-due,.continue-review p{font-size:12px;line-height:1.8;color:var(--kaoyan-text-secondary);margin:6px 0}.review-due{color:var(--kaoyan-primary)}
-.review-current :deep(.task-row){border:0;padding-top:12px}.review-completed summary{font-size:13px;cursor:pointer;padding:12px 0;color:var(--kaoyan-text-secondary)}.continue-review{margin-top:12px}
+.review-book {
+  margin: 6px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(143, 66, 75, 0.38);
+  border-left: 3px solid var(--kaoyan-crimson-bright);
+  border-radius: 4px;
+  background: var(--kaoyan-lattice-svg), rgba(24, 14, 16, 0.46);
+  box-shadow: inset 0 0 18px rgba(6, 4, 4, 0.54), 0 4px 12px rgba(0, 0, 0, 0.46);
+}
+
+h4 {
+  font-family: var(--kaoyan-display-font);
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: #dcb8b0;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+
+.review-queue-note,
+.review-due,
+.continue-review p {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--kaoyan-text-secondary);
+  margin: 4px 0;
+}
+
+.review-due {
+  color: var(--kaoyan-warning);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-current :deep(.task-row) {
+  margin-top: 8px;
+  padding: 13px 16px;
+}
+
+.review-completed summary {
+  font-size: 13px;
+  cursor: pointer;
+  padding: 10px 0 4px;
+  color: var(--kaoyan-text-secondary);
+}
+
+.continue-review {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .review-book {
+    padding: 14px;
+  }
+
+  .continue-review {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .continue-review :deep(.el-button) {
+    width: 100%;
+  }
+}
 </style>

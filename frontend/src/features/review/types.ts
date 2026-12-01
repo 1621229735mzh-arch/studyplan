@@ -4,7 +4,7 @@
  * 业务前提（PLAN.md 二.3）：
  * - 只有已学且已加入复习的内容才能生成建议；
  * - 建议必须经本人确认才进入今日安排；
- * - 缺少用时或未设额度时，前端不得宣称“符合额度”（见 ./quota.ts）。
+ * - 当前手动选择无需预算；兼容字段不构成“符合额度”的承诺。
  */
 import type { MasteryLevel } from '@/types/domain'
 
@@ -96,7 +96,7 @@ export interface ReviewSuggestionItem {
  * `GET /api/review/suggestions` 响应（后端 ReviewSuggestionResponse）。
  *
  * 后端不返回“是否符合额度”的结论，只返回额度、已安排时长、剩余额度与 warnings；
- * 因此前端的表述必须由 ./quota.ts 统一给出，禁止在缺少额度或用时时宣称符合额度。
+ * 当前页面手动选择内容，不要求填写预算；这些字段仅保留接口兼容。
  */
 export interface ReviewSuggestionResponse {
   date: string

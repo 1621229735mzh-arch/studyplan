@@ -40,6 +40,8 @@ import java.util.stream.Collectors;
 public class TodayService {
 
     private final StudyDay studyDay;
+    private final com.kaoyan.study.plan.service.TaskQuestService taskQuestService;
+    private final com.kaoyan.study.review.service.ReviewQuestService reviewQuestService;
     private final SubjectService subjectService;
     private final DailyPlanService dailyPlanService;
     private final StudyRecordService studyRecordService;
@@ -50,7 +52,11 @@ public class TodayService {
                         StudyRecordService studyRecordService,
                         ReviewService reviewService,
                         StudySettingsService studySettingsService,
-                        SubjectService subjectService, StudyDay studyDay) {
+                        SubjectService subjectService, StudyDay studyDay,
+                        com.kaoyan.study.plan.service.TaskQuestService taskQuestService,
+                        com.kaoyan.study.review.service.ReviewQuestService reviewQuestService) {
+        this.taskQuestService=taskQuestService;
+        this.reviewQuestService=reviewQuestService;
         this.subjectService = subjectService;
         this.studyDay = studyDay;
         this.dailyPlanService = dailyPlanService;
@@ -86,6 +92,8 @@ public class TodayService {
 
         var subjectNames = subjectService.list(false).stream().collect(Collectors.toMap(
                 Subject::getId, Subject::getName));
+        var taskQuests=taskQuestService.assignments();
+        var reviewQuests=reviewQuestService.assignments();
         var groups = new LinkedHashMap<String, java.util.List<TodayChecklistTask>>();
         for (String name : java.util.List.of("数学一", "英语一", "政治", "408")) groups.put(name, new ArrayList<>());
         var actual = new HashMap<String, Integer>();
@@ -94,7 +102,8 @@ public class TodayService {
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         var startedReviewTaskIds = new HashSet<Long>();
         for (var task : studyRecordService.dayTasks(planDate)) {
-            String group = sectionName(subjectNames.get(task.subjectId()));
+            String group = "MAIN".equals(taskQuests.get(task.id()))
+                    ? subjectNames.getOrDefault(task.subjectId(),"未分类") : sectionName(subjectNames.get(task.subjectId()));
             groups.computeIfAbsent(group, x -> new ArrayList<>()).add(new TodayChecklistTask(
                     "LEARNING", task.id(), task.title(), task.completionPercent(), task.estimatedMinutes(),
                     task.remainingMinutes(), task.revision(), null, (task.activity()!=null || task.sequence()!=null && "SELECT_BY_NUMBER".equals(task.sequence().mode()) || task.plannedAmount()!=null && task.plannedAmount().signum() > 0) && (task.sequence()==null || task.sequence().actionable()), task.sequence()==null ? null : task.sequence().summary(),task.activity(),task.unitName(),task.continuation(),
@@ -125,6 +134,12 @@ public class TodayService {
             actual.merge(group, task.actualMinutes(), Integer::sum);
             missingDurations.merge(group, task.missingDurations(), Integer::sum);
         }
+        groups.values().forEach(group -> group.replaceAll(task -> {
+            String quest="REVIEW".equals(task.kind()) ? reviewQuests.getOrDefault(task.id(),"MAIN") : taskQuests.get(task.id());
+            if (quest==null) quest=task.continuation()==null && (task.sequence()!=null || task.activity()!=null
+                    && java.util.Set.of("COUNT_STUDY","COUNT_REVIEW","CHECK_ONLY").contains(task.activity().mode())) ? "DAILY" : "MAIN";
+            return task.withQuest(quest);
+        }));
         var sections = groups.entrySet().stream().map(entry -> {
             var remaining = entry.getValue().stream().filter(x -> !optionalContinuation(x)).map(TodayChecklistTask::remainingMinutes)
                     .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);

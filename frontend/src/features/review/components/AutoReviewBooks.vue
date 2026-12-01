@@ -74,13 +74,140 @@ onBeforeUnmount(() => { generation++ })
 </template>
 
 <style scoped>
-.automatic-books { margin:20px 0; padding:18px; border:1px solid var(--kaoyan-border); border-radius:12px; }
-.automatic-heading,.automatic-controls { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
-.automatic-heading h2 { margin:0; font-size:17px; }.automatic-hint,small { color:var(--kaoyan-text-secondary); font-size:12px; line-height:1.8; }
-.automatic-book { margin-top:12px; border-top:1px solid var(--kaoyan-border); padding-top:12px; }
-summary { cursor:pointer; min-height:44px; }summary span { display:block; font-size:12px; margin-top:5px; }
-.automatic-controls { margin:12px 0; }.automatic-segments { padding:0; list-style:none; margin:0; }
-.automatic-segments li { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--kaoyan-border); }
-.automatic-segments strong { font-size:13px; overflow-wrap:anywhere; }.automatic-segments small,.automatic-segments span { display:block; font-size:12px; margin-top:5px; }
-@media(max-width:600px) { .automatic-books { padding:12px; }.automatic-segments li { flex-direction:column; } }
+.automatic-books {
+  margin: 18px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--kaoyan-gold-line-subtle);
+  border-radius: 4px;
+  background: var(--kaoyan-relief-bg);
+  box-shadow: var(--kaoyan-relief-shadow);
+}
+
+.automatic-heading,
+.automatic-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.automatic-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.automatic-hint,
+small {
+  color: var(--kaoyan-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.automatic-book {
+  margin-top: 12px;
+  border-top: 1px solid var(--kaoyan-border);
+  padding-top: 12px;
+}
+
+summary {
+  cursor: pointer;
+  min-height: 44px;
+}
+
+summary strong {
+  color: var(--kaoyan-accent-main);
+  font-size: 14px;
+}
+
+summary span {
+  display: block;
+  font-size: 12px;
+  color: var(--kaoyan-text-secondary);
+  margin-top: 4px;
+}
+
+.automatic-controls {
+  margin: 12px 0;
+}
+
+.automatic-segments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+
+.automatic-segments li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  border: 0;
+  background-color: transparent;
+  background-image: url('../../../assets/theme/parchment-scroll.webp');
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.70));
+}
+
+.automatic-segments li:nth-of-type(even) {
+  background-image: url('../../../assets/theme/parchment-scroll-alt.webp');
+}
+
+.automatic-segments strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-parchment-ink);
+  text-shadow: 0 1px 2px rgba(18, 12, 6, 0.92);
+  overflow-wrap: anywhere;
+}
+
+.automatic-segments small,
+.automatic-segments span {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--text-parchment-sub);
+  text-shadow: 0 1px 2px rgba(18, 12, 6, 0.88);
+}
+
+.automatic-segments span {
+  color: #E8CA8C;
+  font-weight: 600;
+}
+
+.automatic-segments li :deep(.el-button) {
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(46, 36, 26, 0.92) 0%, rgba(28, 22, 16, 0.96) 100%);
+  border: 1px solid rgba(196, 164, 107, 0.56);
+  color: #f3e6ce;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(240, 218, 174, 0.24),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.54);
+}
+
+.automatic-segments li :deep(.el-button:not(.is-disabled):hover) {
+  background: linear-gradient(180deg, rgba(114, 44, 50, 0.95) 0%, rgba(74, 26, 30, 0.98) 100%);
+  border-color: rgba(226, 198, 144, 0.78);
+  color: #fff4df;
+}
+
+@media (max-width: 600px) {
+  .automatic-books {
+    padding: 14px;
+  }
+
+  .automatic-segments li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 </style>

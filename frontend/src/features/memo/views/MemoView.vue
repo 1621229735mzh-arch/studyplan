@@ -374,11 +374,47 @@ onMounted(() => {
       </div>
 
       <EmptyState v-if="!loading && memos.length === 0" description="没有符合条件的备忘" hint="换个关键字，或新建一条备忘。" />
-      <ElTable v-else :data="memos" size="small" stripe>
-        <ElTableColumn label="内容" min-width="240">
-          <template #default="{ row }">
-            <div>{{ row.content }}</div>
-            <div class="hint-text">
+      <template v-else>
+        <ElTable class="desktop-table" :data="memos" size="small" stripe>
+          <ElTableColumn label="内容" min-width="240">
+            <template #default="{ row }">
+              <div class="memo-content-text">{{ row.content }}</div>
+              <div class="hint-text memo-tags">
+                <ElTag v-if="row.subjectId" size="small" effect="plain">
+                  {{ catalog.subjectNameOf(row.subjectId) ?? `科目 #${row.subjectId}` }}
+                </ElTag>
+                <ElTag size="small" type="info" effect="plain">{{ memoStatusLabel(row.status) }}</ElTag>
+                <ElTag v-if="row.convertedTaskId" size="small" type="success" effect="plain">
+                  已转任务 #{{ row.convertedTaskId }}
+                </ElTag>
+                <ElTag v-if="row.reminderDismissed" size="small" type="warning" effect="plain">已忽略本次提醒</ElTag>
+              </div>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn label="到期日" width="150">
+            <template #default="{ row }">{{ formatIsoDate(row.dueDate) }}</template>
+          </ElTableColumn>
+          <ElTableColumn label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <ElButton
+                size="small"
+                text
+                type="primary"
+                :disabled="row.convertedTaskId !== null && row.convertedTaskId !== undefined"
+                @click="openTaskDialog(row)"
+              >
+                转为任务
+              </ElButton>
+              <ElButton size="small" text type="primary" @click="openEdit(row)">编辑</ElButton>
+              <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
+            </template>
+          </ElTableColumn>
+        </ElTable>
+
+        <ul class="mobile-cards" aria-label="备忘列表">
+          <li v-for="row in memos" :key="row.id" class="mobile-card">
+            <div class="mobile-card__body">{{ row.content }}</div>
+            <div class="memo-tags">
               <ElTag v-if="row.subjectId" size="small" effect="plain">
                 {{ catalog.subjectNameOf(row.subjectId) ?? `科目 #${row.subjectId}` }}
               </ElTag>
@@ -388,27 +424,23 @@ onMounted(() => {
               </ElTag>
               <ElTag v-if="row.reminderDismissed" size="small" type="warning" effect="plain">已忽略本次提醒</ElTag>
             </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="到期日" width="150">
-          <template #default="{ row }">{{ formatIsoDate(row.dueDate) }}</template>
-        </ElTableColumn>
-        <ElTableColumn label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <ElButton
-              size="small"
-              text
-              type="primary"
-              :disabled="row.convertedTaskId !== null && row.convertedTaskId !== undefined"
-              @click="openTaskDialog(row)"
-            >
-              转为任务
-            </ElButton>
-            <ElButton size="small" text type="primary" @click="openEdit(row)">编辑</ElButton>
-            <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
-          </template>
-        </ElTableColumn>
-      </ElTable>
+            <div class="mobile-card__meta">到期日：{{ formatIsoDate(row.dueDate) }}</div>
+            <div class="mobile-card__actions">
+              <ElButton
+                size="small"
+                plain
+                type="primary"
+                :disabled="row.convertedTaskId !== null && row.convertedTaskId !== undefined"
+                @click="openTaskDialog(row)"
+              >
+                转为任务
+              </ElButton>
+              <ElButton size="small" @click="openEdit(row)">编辑</ElButton>
+              <ElButton size="small" text type="danger" @click="handleDelete(row)">删除</ElButton>
+            </div>
+          </li>
+        </ul>
+      </template>
     </section>
 
     <ElDialog v-model="dialogVisible" :title="editing ? '编辑备忘' : '新建备忘'" width="min(560px, 92vw)">
@@ -519,6 +551,18 @@ onMounted(() => {
   width: 180px;
 }
 
+.memo-content-text {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.memo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .memo-due {
   margin: 0;
   padding: 0;
@@ -526,23 +570,127 @@ onMounted(() => {
 }
 
 .memo-due__item {
-  padding: 10px 0;
-  border-bottom: 1px dashed var(--kaoyan-border);
+  padding: 14px 20px;
+  margin-bottom: 10px;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: url('../../../assets/theme/parchment-scroll.webp');
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
+}
+
+.memo-due__item:nth-of-type(even) {
+  background-image: url('../../../assets/theme/parchment-scroll-alt.webp');
 }
 
 .memo-due__item:last-child {
-  border-bottom: none;
+  margin-bottom: 0;
 }
 
 .memo-due__content {
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--text-parchment-ink);
+  text-shadow: 0 1px 2px rgba(18, 12, 6, 0.90);
+  overflow-wrap: anywhere;
 }
 
 .memo-due__meta {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: 8px;
+  color: var(--text-parchment-sub);
+  text-shadow: 0 1px 2px rgba(18, 12, 6, 0.88);
+}
+
+.memo-due__meta :deep(.el-button) {
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(46, 36, 26, 0.92) 0%, rgba(28, 22, 16, 0.96) 100%);
+  border: 1px solid rgba(196, 164, 107, 0.56);
+  color: #f3e6ce;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(240, 218, 174, 0.24),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.54);
+}
+
+.memo-due__meta :deep(.el-button:not(.is-disabled):hover) {
+  background: linear-gradient(180deg, rgba(114, 44, 50, 0.95) 0%, rgba(74, 26, 30, 0.98) 100%);
+  border-color: rgba(226, 198, 144, 0.78);
+  color: #fff4df;
+}
+
+.mobile-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .memo-search,
+  .memo-select {
+    width: 100%;
+  }
+
+  .desktop-table {
+    display: none;
+  }
+
+  .mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mobile-card {
+    padding: 15px 18px;
+    border-radius: 0;
+    background-color: transparent;
+    background-image: url('../../../assets/theme/parchment-scroll.webp');
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    border: 0;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
+  }
+
+  .mobile-card:nth-of-type(even) {
+    background-image: url('../../../assets/theme/parchment-scroll-alt.webp');
+  }
+
+  .mobile-card__body {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--text-parchment-ink);
+    text-shadow: 0 1px 2px rgba(18, 12, 6, 0.90);
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-card__meta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-parchment-sub);
+    text-shadow: 0 1px 2px rgba(18, 12, 6, 0.88);
+  }
+
+  .mobile-card__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--kaoyan-border);
+  }
+
+  .mobile-card__actions :deep(.el-button) {
+    flex: 1;
+    margin: 0;
+  }
 }
 </style>

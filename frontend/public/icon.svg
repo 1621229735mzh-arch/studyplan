@@ -1,6 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="人生任务系统">
-  <rect x="2" y="2" width="188" height="188" rx="36" fill="#272033" stroke="#75618f" stroke-width="3" />
-  <path d="M40 58h44a16 16 0 0 1 16 16v62a12 12 0 0 0-12-12H40z" fill="#c1acec" opacity="0.92" />
-  <path d="M152 58h-44a16 16 0 0 0-16 16v62a12 12 0 0 1 12-12h48z" fill="#c1acec" opacity="0.6" />
-  <rect x="96" y="74" width="4" height="62" rx="2" fill="#272033" />
+  <defs>
+    <linearGradient id="oakBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#271e18" />
+      <stop offset="55%" stop-color="#171310" />
+      <stop offset="100%" stop-color="#0e0c0a" />
+    </linearGradient>
+    <radialGradient id="crimsonGlow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#6b272e" stop-opacity="0.88" />
+      <stop offset="68%" stop-color="#361418" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#171310" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0d7a0" />
+      <stop offset="48%" stop-color="#c4a46b" />
+      <stop offset="100%" stop-color="#6b512a" />
+    </linearGradient>
+    <linearGradient id="goldLeaf" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8e7be" />
+      <stop offset="55%" stop-color="#d4b47a" />
+      <stop offset="100%" stop-color="#8c6e42" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="184" height="184" rx="22" fill="url(#oakBg)" stroke="url(#bronze)" stroke-width="5" />
+  <rect x="14" y="14" width="164" height="164" rx="14" fill="url(#crimsonGlow)" stroke="#c4a46b" stroke-opacity="0.42" stroke-width="2" />
+  <circle cx="26" cy="26" r="3.5" fill="#d4b47a" />
+  <circle cx="166" cy="26" r="3.5" fill="#d4b47a" />
+  <circle cx="26" cy="166" r="3.5" fill="#d4b47a" />
+  <circle cx="166" cy="166" r="3.5" fill="#d4b47a" />
+  <circle cx="96" cy="94" r="56" fill="none" stroke="url(#bronze)" stroke-width="2" stroke-dasharray="3 5" opacity="0.55" />
+  <path d="M96 34 L101 50 L114 55 L101 60 L96 76 L91 60 L78 55 L91 50 Z" fill="url(#goldLeaf)" />
+  <path d="M44 74 H82 A14 14 0 0 1 96 88 V142 A12 12 0 0 0 84 130 H44 Z" fill="url(#goldLeaf)" opacity="0.95" />
+  <path d="M148 74 H110 A14 14 0 0 0 96 88 V142 A12 12 0 0 1 108 130 H148 Z" fill="url(#goldLeaf)" opacity="0.72" />
+  <path d="M96 88 V144" stroke="#241614" stroke-width="4" stroke-linecap="round" />
+  <path d="M96 146 L102 152 L96 158 L90 152 Z" fill="#e8cb8e" />
 </svg>
