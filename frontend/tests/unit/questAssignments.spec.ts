@@ -13,14 +13,14 @@ describe('任务真实归属', () => {
       { ...base, id: 5, quest: 'MAIN', activity: { mode: 'CHECK_ONLY', description: null, flexibleMinutes: 0 } }
     ]
     const sections: TodaySubjectSection[] = [{ name: '相同科目', actualMinutes: 0, remainingMinutes: 0, missingEstimates: 0, missingDurations: 0, tasks }]
-    const board = questBoard(sections)
+    const board = questBoard(sections, '2026-12-02')
     expect(board.map(q => q.sections.flatMap(s => s.tasks.map(t => t.id)))).toEqual([[1, 5], [4], [2, 3]])
     expect(board.flatMap(q => q.sections.flatMap(s => s.tasks))).toHaveLength(5)
     expect(sections[0].tasks).toHaveLength(5)
   })
   it('兼容尚无归属字段的旧快照，未知科目不会被猜成支线', () => {
     const board = questBoard([{ name: '未分类', actualMinutes: 0, remainingMinutes: 0, missingEstimates: 0, missingDurations: 0,
-      tasks: [base, { ...base, id: 2, activity: { mode: 'COUNT_REVIEW', description: null, flexibleMinutes: 0 } }] }])
+      tasks: [base, { ...base, id: 2, activity: { mode: 'COUNT_REVIEW', description: null, flexibleMinutes: 0 } }] }], '2026-12-02')
     expect(board[0].sections[0].tasks.map(t => t.id)).toEqual([1])
     expect(board[1].sections[0].tasks.map(t => t.id)).toEqual([2])
     expect(board[2].sections).toEqual([])

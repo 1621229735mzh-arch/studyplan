@@ -737,6 +737,24 @@
     0 6px 16px rgba(0, 0, 0, 0.72);
 }
 
+.quest-heading__jump {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.quest-heading__jump:focus-visible {
+  outline: 2px solid #eac488;
+  outline-offset: 4px;
+}
+
 /* 内嵌于金属槽座内部 5px 的菱格暗纹丝绸锦缎软垫（主线赭金 / 每日酒红 / 支线普鲁士蓝） */
 .quest-heading::before {
   content: '';

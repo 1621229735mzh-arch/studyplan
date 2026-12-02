@@ -3,9 +3,10 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import AppIcon from '@/components/AppIcon.vue'
 import { playWaxSeal } from '@/composables/useTactileSound'
+import { taskCardId, type QuestPriority } from '../quests'
 import { compactMinutes } from '../time'
 import type { TodayChecklistTask } from '../types'
-const props = defineProps<{ task: TodayChecklistTask; readonly: boolean; showEstimate?: boolean }>()
+const props = defineProps<{ task: TodayChecklistTask; readonly: boolean; showEstimate?: boolean; priority?: QuestPriority }>()
 const counted = computed(() => props.task.activity?.mode === 'COUNT_STUDY' || props.task.activity?.mode === 'COUNT_REVIEW')
 const numbered = computed(() => props.task.sequence?.mode === 'SELECT_BY_NUMBER')
 const emit = defineEmits<{ action: [task: TodayChecklistTask, complete: boolean] }>()
@@ -23,7 +24,11 @@ function triggerAction(task: TodayChecklistTask, complete: boolean) {
 onBeforeUnmount(() => { clearTimeout(stampTimer) })
 </script>
 <template>
-  <li class="task-row" :class="{ 'task-row--done': task.completionPercent >= 100 }">
+  <li class="task-row" :id="priority ? taskCardId(task) : undefined" :tabindex="priority ? -1 : undefined"
+    :class="{ 'task-row--done': task.completionPercent >= 100 }">
+    <span v-if="priority" class="task-priority">
+      <strong>优先级 {{ priority.rank }}</strong><span>{{ task.automaticReview?.dueDate ? '原到期' : '原定' }} {{ priority.date }}</span>
+    </span>
     <span v-if="justStamped" class="task-stamp-spark" aria-hidden="true">✦</span>
     <button v-if="task.activity?.mode === 'CHECK_ONLY'" class="task-check" :class="{'task-check--done':task.completionPercent >= 100}" role="checkbox" :aria-checked="task.completionPercent >= 100" :aria-label="task.title" :disabled="readonly || !task.actionable" @click="triggerAction(task,task.completionPercent < 100)">{{ task.completionPercent >= 100 ? '✓' : '' }}</button>
     <button v-else-if="task.completionPercent < 100" class="task-check" :disabled="readonly || !task.actionable"
@@ -113,6 +118,36 @@ onBeforeUnmount(() => { clearTimeout(stampTimer) })
 .task-row > * {
   position: relative;
   z-index: 1;
+}
+
+.task-priority {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-bottom: -5px;
+  padding: 2px 8px;
+  border: 1px solid #998052;
+  border-radius: 3px;
+  background: #352719;
+  color: #e9d8b7;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-priority strong {
+  color: #ffdc99;
+}
+
+.task-row[tabindex] {
+  scroll-margin-block-start: 72px;
+}
+
+.task-row[tabindex]:focus {
+  outline: 2px solid #eac488;
+  outline-offset: 3px;
 }
 
 @keyframes kaoyanSparkRise {

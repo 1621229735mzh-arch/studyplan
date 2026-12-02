@@ -71,6 +71,41 @@ describe('人生任务面板', () => {
   expect(w.get('#quest-main').text()).toContain('其他方向'); expect(w.get('#quest-main .completed').text()).toContain('高数第三讲')
   expect(w.get('#quest-daily').text()).toContain('今天暂无每日任务')
   expect(w.get('#quest-side').findAll('.task-row')).toHaveLength(0)
+  expect(w.get('#quest-side').find('.quest-heading__jump').exists()).toBe(false)
+ })
+ it('点主线或支线文字只定位本类优先级一，每日没有优先级', async () => {
+  const data = fixture()
+  const [math, other] = data.sections!
+  const base = math.tasks[0]
+  math.tasks.push(
+   { ...base, id: 30, quest: 'SIDE', title: '当天支线' },
+   { ...base, id: 31, quest: 'DAILY', title: '每日任务样例' }
+  )
+  other.tasks.push({ ...base, id: 32, quest: 'SIDE', title: '待接续的支线',
+   continuation: { streamId: 4, title: '旧资料', position: 1, referenceDate: '2026-09-28', carried: true } })
+  mocks.fetch.mockResolvedValue(data)
+  const w = await page()
+  expect(w.get('#quest-daily').find('.quest-heading__jump').exists()).toBe(false)
+  expect(w.get('#quest-daily').find('.task-priority').exists()).toBe(false)
+
+  for (const [quest, taskId, title] of [['main', 11, '主线任务'], ['side', 32, '支线任务']] as const) {
+   await w.get(`.quest-navigation [aria-controls="quest-${quest}"]`).trigger('click')
+   const card = w.get(`#quest-${quest} #today-task-learning-${taskId}`)
+   const scroll = vi.fn()
+   Object.defineProperty(card.element, 'scrollIntoView', { value: scroll })
+   const jump = w.get(`#quest-title-${quest} .quest-heading__jump`)
+   expect(jump.text()).toBe(title)
+   expect(jump.attributes('aria-controls')).toBe(card.attributes('id'))
+   expect(card.get('.task-priority strong').text()).toBe('优先级 1')
+   await jump.trigger('click')
+   expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+   expect(document.activeElement).toBe(card.element)
+  }
+
+  expect(w.get('#today-task-learning-30 .task-priority strong').text()).toBe('优先级 2')
+  expect(mocks.fetch).toHaveBeenCalledTimes(1)
+  expect(mocks.learning).not.toHaveBeenCalled()
+  expect(mocks.review).not.toHaveBeenCalled()
  })
 })
 
@@ -445,6 +480,31 @@ describe('按书接续学习',()=>{
   data.sections![0].tasks=[task(11,'函数定义',1,'《基础30讲》',true,40),task(12,'函数性质',1,'《基础30讲》',false,0),task(13,'第1章①',2,'《1000题》基础篇',true,0)]
   return data
  }
+ it('跨资料按原定日期标注优先级，同日按段次，完成后更新编号', async () => {
+  const data = continuedFixture()
+  const [textbook, next, exercises] = data.sections![0].tasks
+  exercises.continuation!.referenceDate = data.date
+  exercises.continuation!.carried = false
+  data.sections![0].tasks = [exercises, textbook, next]
+  mocks.fetch.mockResolvedValue(data)
+  const w = await page()
+  const card = (title: string) => w.findAll('.book-content .task-row').find(row => row.get('.task-title').text() === title)!
+  const priority = (title: string) => card(title).get('.task-priority strong').text()
+  expect(priority(textbook.title)).toBe('优先级 1')
+  expect(priority(next.title)).toBe('优先级 2')
+  expect(priority(exercises.title)).toBe('优先级 3')
+  expect(card(textbook.title).get('.task-priority').text()).toContain('原定 2026-09-30')
+
+  const updated = structuredClone(data)
+  updated.sections![0].tasks[1].completionPercent = 100
+  mocks.fetch.mockResolvedValue(updated)
+  await card(textbook.title).get('.task-check').trigger('click')
+  await button(w, '保存').trigger('click'); await flushPromises()
+  expect(priority(next.title)).toBe('优先级 1')
+  expect(priority(exercises.title)).toBe('优先级 2')
+  expect(w.get('#quest-title-main .quest-heading__jump').attributes('aria-controls')).toBe(`today-task-learning-${next.id}`)
+  expect(w.get('.task-row--done').find('.task-priority').exists()).toBe(false)
+ })
  it('完成当天内容后可自选下一段，展开不产生学习记录，保存后继续提供后续段',async()=>{
   const data=continuedFixture()
   const first=data.sections![0].tasks[0]; first.completionPercent=100
@@ -454,6 +514,7 @@ describe('按书接续学习',()=>{
   expect(w.findAll('.book-content').map(item=>item.text()).join('')).not.toContain('函数性质')
   await button(w,'继续学习下一段').trigger('click');await flushPromises()
   expect(w.findAll('.book-content')[0].text()).toContain('函数性质')
+  expect(w.findAll('.book-content')[0].find('.task-priority').exists()).toBe(false)
   expect(w.text()).toContain('继续学习 · 自选')
   expect(mocks.learning).not.toHaveBeenCalled()
   const updated=structuredClone(data)

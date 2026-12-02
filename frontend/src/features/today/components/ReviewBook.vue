@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { reviewDateExplanation } from '@/features/review/dateExplanation'
 import ChecklistTask from './ChecklistTask.vue'
+import { taskCardId, type QuestPriority } from '../quests'
 import type { TodayChecklistTask } from '../types'
 
-const props = defineProps<{ title: string; tasks: TodayChecklistTask[]; readonly: boolean }>()
+const props = defineProps<{ title: string; tasks: TodayChecklistTask[]; readonly: boolean; priorities: ReadonlyMap<string, QuestPriority> }>()
 defineEmits<{ action: [task: TodayChecklistTask, complete: boolean] }>()
 const revealed = ref('')
 const current = computed(() => props.tasks.find(t => t.completionPercent < 100))
@@ -23,7 +24,7 @@ const completed = computed(() => props.tasks.filter(t => t.completionPercent >= 
         <p class="review-due">{{ current.automaticReview!.overdueDays > 0 ? `逾期 ${current.automaticReview!.overdueDays} 天` : '今天到期' }} · 原到期日 {{ current.automaticReview?.dueDate }} · 第{{ current.automaticReview?.round }}次复习</p>
         <p v-if="current.automaticReview?.selectionReason" class="review-queue-note">{{ current.automaticReview.selectionReason }}</p>
         <p class="review-queue-note">{{ reviewDateExplanation(current.automaticReview?.dateSource) }}</p>
-        <ul><ChecklistTask :task="current" :readonly="readonly" @action="(task, complete) => $emit('action', task, complete)" /></ul>
+        <ul><ChecklistTask :task="current" :priority="priorities.get(taskCardId(current))" :readonly="readonly" @action="(task, complete) => $emit('action', task, complete)" /></ul>
       </div>
       <div v-else class="continue-review">
         <p>这一项已复习完成，还可以继续处理下一项。</p>

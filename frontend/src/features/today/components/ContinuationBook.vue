@@ -2,8 +2,15 @@
 import { computed, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import ChecklistTask from './ChecklistTask.vue'
+import { taskCardId, type QuestPriority } from '../quests'
 import type { TodayChecklistTask } from '../types'
-const props = defineProps<{ title: string; tasks: TodayChecklistTask[]; readonly: boolean; showEstimate?: boolean }>()
+const props = defineProps<{
+  title: string
+  tasks: TodayChecklistTask[]
+  priorities: ReadonlyMap<string, QuestPriority>
+  readonly: boolean
+  showEstimate?: boolean
+}>()
 defineEmits<{ action: [task: TodayChecklistTask, complete: boolean] }>()
 const revealed = ref('')
 const nextContent = computed(() => props.tasks.find(t => t.continuation?.optional))
@@ -20,7 +27,7 @@ const pending = computed(() => props.tasks.filter(t => t.completionPercent < 100
     <ul>
       <li v-for="task in pending" :key="task.id" class="book-content">
         <span class="content-origin">{{ task.continuation?.optional ? '继续学习 · 自选' : task.continuation?.carried ? '剩余内容' : '新内容' }}</span>
-        <ul><ChecklistTask :task="task" :readonly="readonly" :show-estimate="showEstimate" @action="(item,complete) => $emit('action',item,complete)" /></ul>
+        <ul><ChecklistTask :task="task" :priority="priorities.get(taskCardId(task))" :readonly="readonly" :show-estimate="showEstimate" @action="(item,complete) => $emit('action',item,complete)" /></ul>
       </li>
     </ul>
     <details v-if="tasks.some(t => t.completionPercent >= 100)">

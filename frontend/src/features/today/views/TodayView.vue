@@ -20,7 +20,7 @@ import ChecklistTask from '../components/ChecklistTask.vue'
 import ContinuationBook from '../components/ContinuationBook.vue'
 import ReviewBook from '../components/ReviewBook.vue'
 import type { TodayChecklistTask, TodayResponse } from '../types'
-import { questBoard } from '../quests'
+import { questBoard, taskCardId } from '../quests'
 import FinalsGuideDialog from '@/features/plan/components/FinalsGuideDialog.vue'
 import { toRomanNumeral } from '../roman'
 import { onCandleMove } from '@/composables/useCandleSheen'
@@ -42,7 +42,7 @@ function syncStudyDay(): boolean {
   return true
 }
 const today = ref<TodayResponse | null>(null)
-const quests = computed(() => questBoard(today.value?.sections ?? []))
+const quests = computed(() => questBoard(today.value?.sections ?? [], today.value?.date ?? date.value))
 const todayProgress = computed(() => {
   const counts = today.value?.taskCounts
   if (!counts) return { total: 0, percent: 0, allDone: false }
@@ -146,6 +146,13 @@ function reviewBookGroups(tasks: TodayChecklistTask[]) {
   }
   return [...groups.values()]
 }
+function jumpToSuggestedTask(id: string) {
+  const card = document.getElementById(id)
+  card?.focus({ preventScroll: true })
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  card?.scrollIntoView?.({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'start' })
+}
+
 const selected = ref<TodayChecklistTask | null>(null)
 const selectedSubjectName = ref('')
 const mathDurationAction = computed(() => selected.value?.kind === 'LEARNING' && !numberedAction.value &&
@@ -367,7 +374,15 @@ onUnmounted(() => {
               <section v-for="quest in quests" v-show="activeQuest === quest.id" :id="`quest-${quest.id}`" :key="quest.id" :class="`quest-chapter quest-chapter--${quest.id}`" :aria-labelledby="`quest-title-${quest.id}`">
                 <header class="quest-heading">
                   <span class="quest-emblem"><AppIcon :name="quest.icon" :size="22" /></span>
-                  <div><span class="quest-heading__eyebrow">{{ quest.english }}</span><h2 :id="`quest-title-${quest.id}`">{{ quest.title }}</h2><p>{{ quest.description }}</p></div>
+                  <div>
+                    <span class="quest-heading__eyebrow">{{ quest.english }}</span>
+                    <h2 :id="`quest-title-${quest.id}`">
+                      <button v-if="quest.suggestedTaskId" type="button" class="quest-heading__jump" :aria-label="`${quest.title}，跳到建议任务`"
+                        :aria-controls="quest.suggestedTaskId" @click="jumpToSuggestedTask(quest.suggestedTaskId)">{{ quest.title }}</button>
+                      <template v-else>{{ quest.title }}</template>
+                    </h2>
+                    <p>{{ quest.description }}</p>
+                  </div>
                   <span class="quest-context">{{ quest.context }}</span>
                   <ElButton v-if="quest.id === 'main'" size="small" @click="finalsGuideOpen = true">期末计划与自测</ElButton>
                 </header>
@@ -378,13 +393,13 @@ onUnmounted(() => {
                   </div>
                   <ul class="checklist">
                     <ChecklistTask v-for="task in section.tasks.filter(t => t.kind !== 'REVIEW' && !t.continuation && (t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW'))" :key="`${task.kind}-${task.id}`"
-                      :task="task" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
-                    <ContinuationBook v-for="book in bookGroups(section.tasks)" :key="`book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
+                      :task="task" :priority="quest.priorities.get(taskCardId(task))" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
+                    <ContinuationBook v-for="book in bookGroups(section.tasks)" :key="`book-${book.id}`" :title="book.title" :tasks="book.tasks" :priorities="quest.priorities" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
                     <li v-if="section.tasks.some(t => t.kind === 'REVIEW')" class="today-review-section">
                       <h3>复习</h3>
                       <ul class="checklist">
-                        <ChecklistTask v-for="task in section.tasks.filter(t => t.kind === 'REVIEW' && !t.automaticReview && t.completionPercent < 100)" :key="`review-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" />
-                        <ReviewBook v-for="book in reviewBookGroups(section.tasks)" :key="`review-book-${book.id}`" :title="book.title" :tasks="book.tasks" :readonly="readonly || saving" @action="openAction" />
+                        <ChecklistTask v-for="task in section.tasks.filter(t => t.kind === 'REVIEW' && !t.automaticReview && t.completionPercent < 100)" :key="`review-${task.id}`" :task="task" :priority="quest.priorities.get(taskCardId(task))" :readonly="readonly || saving" @action="openAction" />
+                        <ReviewBook v-for="book in reviewBookGroups(section.tasks)" :key="`review-book-${book.id}`" :title="book.title" :tasks="book.tasks" :priorities="quest.priorities" :readonly="readonly || saving" @action="openAction" />
                       </ul>
                     </li>
                   </ul>
