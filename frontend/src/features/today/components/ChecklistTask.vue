@@ -45,13 +45,14 @@ onBeforeUnmount(() => { clearTimeout(stampTimer) })
     </span>
     <button v-if="task.activity?.mode === 'CHECK_ONLY'" class="task-check" :class="{'task-check--done':task.completionPercent >= 100}" role="checkbox" :aria-checked="task.completionPercent >= 100" :aria-label="task.title" :disabled="readonly || !task.actionable" @click="triggerAction(task,task.completionPercent < 100)">{{ task.completionPercent >= 100 ? '✓' : '' }}</button>
     <button v-else-if="task.completionPercent < 100" class="task-check" :disabled="readonly || !task.actionable"
-      :class="{ 'task-check--partial': task.completionPercent > 0 }"
+      :class="{ 'task-check--partial': task.completionPercent > 0 || task.academicCarry?.started }"
       :aria-label="`完成：${task.title}`" @click="triggerAction(task, true)"></button>
     <span v-else class="task-check task-check--done" aria-label="已完成">✓</span>
     <div class="task-main">
       <div class="task-title">{{ task.title }}</div>
       <p v-if="task.activity?.mode === 'CHECK_ONLY'" class="sequence-item">{{ task.activity.description }}<small>只确认是否完成 · 无需数量或时长 · 不增加新学量</small></p>
       <p v-else-if="task.activity && !task.continuation" class="sequence-item">{{ task.activity.description }}<small>{{ task.activity.mode === 'COUNT_REVIEW' ? '复习量单独记录，不增加新词量' : task.activity.mode === 'RECAP' ? '不重复增加完成量' : '完成量据实记录' }}</small></p>
+      <p v-if="task.academicCarry?.lastNote && task.completionPercent < 100" class="sequence-item">上次进度：{{ task.academicCarry.lastNote }}</p>
       <p v-if="task.continuation && task.activity?.description" class="sequence-item">{{ task.activity.description }}</p>
       <p v-if="task.sequence" class="sequence-item">
         <a v-if="task.sequence.dayItem && !numbered" :href="task.sequence.dayItem.url" target="_blank" rel="noopener noreferrer">{{ task.sequence.dayItem.title }} ↗</a>

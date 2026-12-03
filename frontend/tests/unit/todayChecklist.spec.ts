@@ -345,7 +345,8 @@ describe('时间型学习与复盘', () => {
    data.sections![0].name = subject
    Object.assign(data.sections![0].tasks[0], {
     completionPercent: 0, estimatedMinutes: 70, remainingMinutes: 70,
-    title: '期末复习内容', unitName: '题', activity: { mode, description: null, flexibleMinutes: 0 }
+    title: '期末复习内容', unitName: '题', activity: { mode, description: null, flexibleMinutes: 0 },
+    academicCarry: { referenceDate: '2026-09-30', lastNote: '做到第 3 小问', started: true }
    })
    const partial = structuredClone(data)
    partial.sections![0].tasks[0].remainingMinutes = 47
@@ -353,6 +354,8 @@ describe('时间型学习与复盘', () => {
    Object.assign(completed.sections![0].tasks[0], { completionPercent: 100, remainingMinutes: 0 })
    mocks.fetch.mockResolvedValueOnce(data).mockResolvedValueOnce(partial).mockResolvedValueOnce(completed)
    const w = await page()
+   expect(w.get('#today-task-learning-11 .task-priority').text()).toContain('原定 2026-09-30')
+   expect(w.get('#today-task-learning-11').text()).toContain('做到第 3 小问')
    expect(w.get('.task-estimate').text()).toBe('预计剩余 1 小时 10 分钟')
    await button(w, '剩余').trigger('click'); await flushPromises()
    expect(w.text()).toContain('保存后可继续本项')
@@ -360,7 +363,7 @@ describe('时间型学习与复盘', () => {
    await button(w, '手填分钟').trigger('click')
    w.findComponent(LearningDurationInput).vm.$emit('update:modelValue', 23); await flushPromises()
    await button(w, '保存').trigger('click'); await flushPromises()
-   expect(mocks.learning.mock.calls[0][2]).toMatchObject({ completionPercent: 0, durationMinutes: 23, actualAmount: null })
+   expect(mocks.learning.mock.calls[0][2]).toMatchObject({ date: data.date, completionPercent: 0, durationMinutes: 23, actualAmount: null, note: null })
    expect(w.get('.task-estimate').text()).toBe('预计剩余 47 分钟')
    await button(w, '完成').trigger('click'); await flushPromises()
    expect(w.text()).toContain('完成卡片所列的学习范围后再保存')

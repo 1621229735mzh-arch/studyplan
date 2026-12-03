@@ -31,7 +31,7 @@ export function questBoard(sections: TodaySubjectSection[], date: string) {
   ].map(quest => {
     const pending = quest.id === 'daily' ? [] : quest.sections.flatMap(section => section.tasks)
       .filter(task => task.actionable && task.completionPercent < 100 && !task.continuation?.optional && !task.automaticReview?.optional)
-      .map(task => ({ id: taskCardId(task), date: task.continuation?.referenceDate ?? task.automaticReview?.dueDate ?? date }))
+      .map(task => ({ id: taskCardId(task), date: task.continuation?.referenceDate ?? task.academicCarry?.referenceDate ?? task.automaticReview?.dueDate ?? date }))
       .sort((a, b) => a.date.localeCompare(b.date))
 
     return {

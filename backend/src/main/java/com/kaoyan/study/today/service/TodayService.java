@@ -114,7 +114,8 @@ public class TodayService {
                     task.remainingMinutes(), task.revision(), null, (task.activity()!=null || task.sequence()!=null && "SELECT_BY_NUMBER".equals(task.sequence().mode()) || task.plannedAmount()!=null && task.plannedAmount().signum() > 0) && (task.sequence()==null || task.sequence().actionable()), task.sequence()==null ? null : task.sequence().summary(),task.activity(),task.unitName(),task.continuation(),
                     "COUNT_REVIEW".equals(task.activity()==null ? null:task.activity().mode()) && task.completionPercent().signum()>0
                             && taskRecords.stream().allMatch(r->r.reviewAmount()==null) ? null :
-                    taskRecords.stream().map(r->r.reviewAmount()!=null ? r.reviewAmount():r.amount()).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add)));
+                    taskRecords.stream().map(r->r.reviewAmount()!=null ? r.reviewAmount():r.amount()).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add),
+                    null, null, task.academicCarry()));
         }
         for (var record : records) {
             String group = sectionName(subjectNames.get(record.subjectId()));
@@ -161,7 +162,7 @@ public class TodayService {
                 if (optionalContinuation(task)) continue;
                 if (task.completionPercent().compareTo(BigDecimal.valueOf(100)) >= 0) {
                     completed++;
-                } else if (task.completionPercent().signum() > 0
+                } else if (task.completionPercent().signum() > 0 || task.academicCarry() != null && task.academicCarry().started()
                         || ("LEARNING".equals(task.kind()) ? recordsByTask.keySet() : startedReviewTaskIds).contains(task.id())) {
                     inProgress++;
                 } else {

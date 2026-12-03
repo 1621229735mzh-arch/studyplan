@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kaoyan.study.learning.mapper.AcademicCarryMapper">
+    <select id="segments" resultType="com.kaoyan.study.learning.mapper.AcademicCarryMapper$Segment">
+        WITH ranked_plans AS (
+            SELECT d.task_id, t.subject_id, t.title, u.name AS unit_name, a.mode, a.description,
+                   a.flexible_minutes, d.plan_date AS reference_date, d.id AS plan_item_id,
+                   d.version AS plan_version, t.version AS task_version, d.estimated_minutes, d.sort_order,
+                   ROW_NUMBER() OVER (PARTITION BY d.task_id ORDER BY d.plan_date, d.sort_order, d.id) AS reference_rank
+            FROM daily_plan_item d
+            JOIN task t ON t.id = d.task_id
+            JOIN subject s ON s.id = t.subject_id
+            JOIN study_unit u ON u.id = t.unit_id
+            JOIN task_activity a ON a.task_id = t.id
+            LEFT JOIN task_quest q ON q.task_id = t.id
+            WHERE d.plan_date &lt;= #{date} AND d.source != 'REVIEW'
+              AND a.mode IN ('TIMED_STUDY', 'RECAP') AND t.status = 'ACTIVE'
+              AND s.category = '期末课程' AND s.name IN ('微机原理', '数据库', '数据挖掘', '计算机网络')
+              AND COALESCE(q.quest, 'MAIN') = 'MAIN'
+            <if test="taskId != null">
+              AND t.subject_id = (SELECT subject_id FROM task WHERE id = #{taskId})
+            </if>
+        ), progress AS (
+            SELECT r.task_id,
+                   MIN(CASE WHEN r.activity_completed THEN r.record_date END) AS completed_on,
+                   MAX(r.record_date = #{date}) AS recorded_today,
+                   COALESCE(SUM(r.duration_minutes), 0) AS minutes,
+                   CONCAT(COUNT(*), ':', MAX(r.id), ':', SUM(r.version)) AS history
+            FROM ranked_plans p
+            JOIN study_record r ON r.task_id = p.task_id
+            WHERE p.reference_rank = 1 AND r.deleted_at IS NULL AND r.record_date &lt;= #{date}
+            GROUP BY r.task_id
+        )
+        SELECT p.task_id, p.subject_id, p.title, p.unit_name, p.mode, p.description, p.flexible_minutes,
+               p.reference_date, p.plan_item_id, p.plan_version, p.task_version, p.estimated_minutes,
+               r.completed_on, COALESCE(r.recorded_today, FALSE) AS recorded_today,
+               COALESCE(r.minutes, 0) AS minutes,
+               (SELECT n.note FROM study_record n
+                WHERE n.task_id = p.task_id AND n.deleted_at IS NULL AND n.record_date &lt;= #{date}
+                  AND n.note IS NOT NULL AND TRIM(n.note) != ''
+                ORDER BY n.record_date DESC, n.id DESC LIMIT 1) AS last_note,
+               r.history
+        FROM ranked_plans p
+        LEFT JOIN progress r ON r.task_id = p.task_id
+        WHERE p.reference_rank = 1
+        ORDER BY p.reference_date, p.sort_order, p.plan_item_id
+    </select>
+</mapper>

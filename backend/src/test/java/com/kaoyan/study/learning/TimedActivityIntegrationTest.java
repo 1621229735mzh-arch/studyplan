@@ -1,6 +1,7 @@
 package com.kaoyan.study.learning;
 
 import com.kaoyan.study.common.exception.BusinessException;
+import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.learning.dto.*;
 import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
@@ -9,13 +10,17 @@ import com.kaoyan.study.plan.service.*;
 import com.kaoyan.study.settings.dto.*;
 import com.kaoyan.study.settings.service.*;
 import com.kaoyan.study.support.MySqlTestSupport;
+import com.kaoyan.study.today.dto.TodayChecklistTask;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
@@ -142,6 +147,76 @@ class TimedActivityIntegrationTest {
         var item=daily.list(date).stream().filter(p->p.taskId().equals(study)).findFirst().orElseThrow();
         daily.adjust(date,item.id(),new DailyItemAdjustRequest(null,item.version(),"无需计时",null));
         assertThat(snapshot(study).estimatedMinutes()).isNull();
+    }
+
+    @Test
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    void academicWorkCarriesBySubjectAndActivityWithoutChangingTheCalendar() {
+        for (var name : List.of("微机原理", "数据库")) {
+            if (subjects.list(false).stream().noneMatch(subject -> subject.getName().equals(name))) {
+                subjects.create(new SubjectRequest(name, "期末课程", null, 100, true));
+            }
+        }
+        var file = """
+            {"schemaVersion":3,"planId":"%s","title":"四科期末接续验证","startDate":"2026-01-05","endDate":"2026-01-07",
+             "goals":[],"months":[{"month":"2026-01","title":"本月"}],"weeks":[{"startDate":"2026-01-05","title":"本周"}],
+             "tasks":[
+               {"key":"intro","subject":"微机原理","unit":"题","title":"微机第一段","plannedAmount":null,"activity":{"mode":"TIMED_STUDY"}},
+               {"key":"second","subject":"微机原理","unit":"题","title":"微机第二段","plannedAmount":null,"activity":{"mode":"TIMED_STUDY"}},
+               {"key":"exercise","subject":"微机原理","unit":"题","title":"微机练习","plannedAmount":null,"activity":{"mode":"RECAP"}},
+               {"key":"new","subject":"微机原理","unit":"题","title":"微机第三段","plannedAmount":null,"activity":{"mode":"TIMED_STUDY"}},
+               {"key":"database","subject":"数据库","unit":"题","title":"数据库进度","plannedAmount":null,"activity":{"mode":"TIMED_STUDY"}}],
+             "days":[{"date":"2026-01-05","items":[{"taskKey":"intro","amount":null,"estimatedMinutes":50},
+                {"taskKey":"second","amount":null,"estimatedMinutes":40},{"taskKey":"exercise","amount":null,"estimatedMinutes":20}]},
+                {"date":"2026-01-06","items":[{"taskKey":"new","amount":null,"estimatedMinutes":30},
+                {"taskKey":"database","amount":null,"estimatedMinutes":25}]},
+                {"date":"2026-01-07","items":[]}]}
+            """.formatted(UUID.randomUUID());
+        var preview = imports.preview(file);
+        imports.confirm(new PlanImportRequest(file, preview.previewToken()));
+        var original = LocalDate.of(2026, 1, 5);
+        var next = original.plusDays(1);
+        var followup = original.plusDays(2);
+        var first = academicTask(original, "微机第一段");
+        var partial = dayLearning.recordDayProgress(new DayProgressRequest(original, first.id(), 0, 18,
+                first.revision(), UUID.randomUUID().toString(), null, "读到第 30 页"));
+
+        assertThat(today.today(next).plannedTasks()).extracting(DailyPlanItemView::taskTitle)
+                .containsExactly("微机第三段", "数据库进度");
+        assertThat(academicTasks(next).stream().filter(task -> task.completionPercent().signum() == 0))
+                .extracting(TodayChecklistTask::title).containsExactly("微机第一段", "微机练习", "微机第三段", "数据库进度");
+        var carried = academicTask(next, "微机第一段");
+        assertThat(carried.academicCarry().referenceDate()).isEqualTo(original);
+        assertThat(carried.academicCarry().lastNote()).isEqualTo("读到第 30 页");
+        assertThat(carried.academicCarry().started()).isTrue();
+        assertThat(carried.remainingMinutes()).isEqualByComparingTo("32");
+
+        var completion = new DayProgressRequest(next, carried.id(), 100, 12,
+                carried.revision(), UUID.randomUUID().toString(), null, null);
+        var saved = dayLearning.recordDayProgress(completion);
+        assertThat(dayLearning.recordDayProgress(completion).id()).isEqualTo(saved.id());
+        assertThat(saved.recordDate()).isEqualTo(next);
+        assertThat(academicTask(next, "微机第一段").completionPercent()).isEqualByComparingTo("100");
+        assertThat(academicTask(next, "微机第二段").academicCarry().referenceDate()).isEqualTo(original);
+        assertThat(academicTasks(followup)).extracting(TodayChecklistTask::title)
+                .containsExactly("微机第二段", "微机练习", "数据库进度");
+        assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(original, first.id(), 100,
+                null, academicTask(original, "微机第一段").revision(), UUID.randomUUID().toString(), null, null)))
+                .isInstanceOf(ConflictException.class);
+
+        records.delete(saved.id(), saved.version());
+        assertThat(academicTask(followup, "微机第一段").remainingMinutes()).isEqualByComparingTo("32");
+        records.delete(partial.id(), partial.version());
+        assertThat(academicTask(followup, "微机第一段").academicCarry().lastNote()).isNull();
+    }
+
+    private List<TodayChecklistTask> academicTasks(LocalDate on) {
+        return today.today(on).sections().stream().flatMap(section -> section.tasks().stream())
+                .filter(task -> task.academicCarry() != null).toList();
+    }
+
+    private TodayChecklistTask academicTask(LocalDate on, String title) {
+        return academicTasks(on).stream().filter(task -> task.title().equals(title)).findFirst().orElseThrow();
     }
 
 }

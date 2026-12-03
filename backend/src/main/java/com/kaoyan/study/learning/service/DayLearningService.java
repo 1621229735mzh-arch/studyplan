@@ -10,6 +10,8 @@ import com.kaoyan.study.learning.dto.DayLearningTaskView;
 import com.kaoyan.study.learning.dto.DayProgressRequest;
 import com.kaoyan.study.learning.dto.StudyRecordCreateRequest;
 import com.kaoyan.study.learning.dto.StudyRecordView;
+import com.kaoyan.study.learning.mapper.AcademicCarryMapper;
+import com.kaoyan.study.learning.mapper.AcademicCarryMapper.Segment;
 import com.kaoyan.study.learning.mapper.StudyRecordMapper;
 import com.kaoyan.study.learning.mapper.StudyRecordMapper.DayActivity;
 import com.kaoyan.study.plan.dto.DailyPlanItemView;
@@ -30,6 +32,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +51,7 @@ public class DayLearningService {
 
     private final StudyRecordService records;
     private final StudyRecordMapper studyRecordMapper;
+    private final AcademicCarryMapper academicCarry;
     private final TaskService taskService;
     private final DailyPlanService dailyPlanService;
     private final TaskActivityService activities;
@@ -61,9 +65,11 @@ public class DayLearningService {
                               TaskService taskService, DailyPlanService dailyPlanService,
                               TaskActivityService activities, TaskContinuationService continuations,
                               ContinuationLearningService continuedLearning, TaskSequenceService sequencePlans,
-                              SequenceLearningService sequences, TimeDraftService timeDrafts) {
+                              SequenceLearningService sequences, TimeDraftService timeDrafts,
+                              AcademicCarryMapper academicCarry) {
         this.records = records;
         this.studyRecordMapper = studyRecordMapper;
+        this.academicCarry = academicCarry;
         this.taskService = taskService;
         this.dailyPlanService = dailyPlanService;
         this.activities = activities;
@@ -90,8 +96,10 @@ public class DayLearningService {
 
     private List<DayLearningTaskView> dayTasks(LocalDate date, List<DailyPlanItemView> dayPlans,
                                               List<StudyRecordView> dayRecords, Long onlyTaskId) {
+        var academicSegments = academicCarry.segments(date, onlyTaskId);
+        var academicIds = academicSegments.stream().map(Segment::taskId).collect(Collectors.toSet());
         var plans = dayPlans.stream()
-                .filter(p -> p.source() != PlanSource.REVIEW)
+                .filter(p -> p.source() != PlanSource.REVIEW && !academicIds.contains(p.taskId()))
                 .collect(Collectors.groupingBy(
                     DailyPlanItemView::taskId, LinkedHashMap::new,
                     Collectors.toList()));
@@ -104,7 +112,7 @@ public class DayLearningService {
         Map<Long, DayActivity> activityByTask = activityIds.isEmpty() ? Map.of()
                 : studyRecordMapper.dayActivities(date, activityIds).stream()
                     .collect(Collectors.toMap(DayActivity::taskId, Function.identity()));
-        var tasks = new ArrayList<DayLearningTaskView>();
+        var tasks = new ArrayList<>(academicTasks(date, academicSegments, onlyTaskId));
         for (var entry : plans.entrySet()) {
             var execution = metadata.get(entry.getKey());
             if (execution == null) throw new NotFoundException("任务不存在");
@@ -128,6 +136,32 @@ public class DayLearningService {
                     TextDigest.sha256(task.version() + ":" + date + ":" + state.revision()), state, null, task.unitName()));
         }
         return List.copyOf(tasks);
+    }
+
+    private record AcademicLane(Long subjectId, String mode) {}
+
+    private List<DayLearningTaskView> academicTasks(LocalDate date, List<Segment> segments, Long onlyTaskId) {
+        var admittedLanes = new HashSet<AcademicLane>();
+        var tasks = new ArrayList<DayLearningTaskView>();
+        for (var segment : segments) {
+            boolean completed = segment.completedOn() != null;
+            boolean carried = segment.referenceDate().isBefore(date);
+            // Admit one overdue segment per subject and activity type. Keep today's actual work visible.
+            boolean next = carried && !completed && admittedLanes.add(new AcademicLane(segment.subjectId(), segment.mode()));
+            if (carried && !next && !segment.recordedToday()) continue;
+            if (onlyTaskId != null && !onlyTaskId.equals(segment.taskId())) continue;
+
+            BigDecimal remaining = completed ? BigDecimal.ZERO : segment.estimatedMinutes() == null ? null
+                    : BigDecimal.valueOf(Math.max(0L, segment.estimatedMinutes() - segment.minutes()));
+            var activity = new TaskActivityService.Activity(segment.mode(), segment.description(), segment.flexibleMinutes());
+            String revision = TextDigest.sha256(date + ":" + segment.taskVersion() + ":" + segment.planItemId()
+                    + ":" + segment.planVersion() + ":" + segment.referenceDate() + ":" + segment.history());
+            var context = new DayLearningTaskView.AcademicCarry(segment.referenceDate(), segment.lastNote(), segment.history() != null);
+            tasks.add(new DayLearningTaskView(segment.taskId(), segment.subjectId(), segment.title(), null, null,
+                    completed ? BigDecimal.valueOf(100) : BigDecimal.ZERO, segment.estimatedMinutes(), remaining,
+                    revision, null, activity, segment.unitName(), null, context));
+        }
+        return tasks;
     }
 
     private DayLearningTaskView plannedTask(LocalDate date, List<DailyPlanItemView> items,
@@ -261,6 +295,9 @@ public class DayLearningService {
                 throw new BusinessException("ACTIVITY_COMPLETION","时间型安排请选择继续记录或结束本次安排；不填写虚构百分比");
             if (!counted(snapshot.activity()) && snapshot.completionPercent().intValue()==100)
                 throw new ConflictException("ACTIVITY_ALREADY_COMPLETED","本次安排已结束，请在学习记录中补记或修改");
+            if (snapshot.academicCarry() != null && request.completionPercent().intValue() == 100
+                    && academicCarry.hasLaterCompletion(request.taskId(), request.date()))
+                throw new ConflictException("ACTIVITY_ALREADY_COMPLETED", "这项任务已有后续日期的完成记录，请在学习记录中核对");
             return records.createEntry(new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),request.actualAmount(),request.durationMinutes(),
                     null,request.note(),request.clientToken()),request.completionPercent().compareTo(BigDecimal.valueOf(100))==0, null, signature);
         }

@@ -513,6 +513,7 @@ onUnmounted(() => {
       :before-close="(done: () => void) => { if (!saving) done() }">
       <p class="dialog-task">{{ selected?.title }}</p>
       <p v-if="academicTimedAction && !countedAction" class="section-note">{{ isComplete ? '完成卡片所列的学习范围后再保存。' : '填写学到的页码、题号或还没完成的内容。保存后可继续本项。' }}{{ selected?.activity?.mode === 'RECAP' ? '复做与订正不增加首次完成量。' : '' }}</p>
+      <p v-if="selected?.academicCarry?.lastNote" class="section-note">上次进度：{{ selected.academicCarry.lastNote }}</p>
       <p v-else-if="timedAction && !countedAction && selected?.activity" class="section-note">结束本次安排只表示今天收工，不表示整讲或整章已经学完。{{ selected.activity.mode === 'RECAP' ? '复做与订正不增加首次完成量。' : '只填写本次首次完成的数量；已做过的题不重复计数。' }}</p>
       <template v-if="numberedAction"><label class="field-label">LeetCode 完成题号</label><ElInput v-model="problemNumbersText" type="textarea" :rows="3" maxlength="4000" :disabled="saving" aria-label="LeetCode完成题号" placeholder="例如：31、32、49" /><p class="section-note">只填本次新完成的题号，可填多题，用空格、逗号、顿号或换行分隔。同一天可继续追加，已完成的题不重复计数。</p></template>
       <p v-if="selected?.sequence?.dayItem && !numberedAction">{{ selected.sequence.dayItem.title }} · {{ isComplete ? '完成整题后推进' : '记录本次尝试，题目继续保留' }}</p>
