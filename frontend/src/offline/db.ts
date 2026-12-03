@@ -1,95 +1,96 @@
-/**
- * 离线快照的底层存储。
- *
- * 只用原生 IndexedDB，不引入额外依赖。仅缓存三个有限范围的数据切片
- * （今日、本周、进度概览）与同步元信息，绝不缓存其它认证接口的响应。
- *
- * 当 IndexedDB 不可用（隐私模式、测试环境 jsdom、配额被拒）时退回内存 Map，
- * 保证调用方逻辑一致；内存数据在页面刷新后消失，这符合“离线只读查看”的预期。
- */
-
 const DB_NAME = 'kaoyan-study-offline'
 const DB_VERSION = 1
 const STORE_NAME = 'kv'
-
 const memoryStore = new Map<string, unknown>()
 
-/** IndexedDB 是否可用。 */
-export function isIndexedDbAvailable(): boolean {
-  return typeof indexedDB !== 'undefined' && indexedDB !== null
-}
-
 function openDatabase(): Promise<IDBDatabase> {
-  return new Promise<IDBDatabase>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
+    let blocked = false
     request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        // 使用外部键存储：每个 key 对应一个数据切片（meta / today / week / progress）。
-        db.createObjectStore(STORE_NAME)
+      if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+        request.result.createObjectStore(STORE_NAME)
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      if (blocked) request.result.close()
+      else resolve(request.result)
+    }
     request.onerror = () => reject(request.error ?? new Error('无法打开本地离线数据库'))
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('本地离线数据库被其他页面占用'))
+    }
   })
 }
 
-async function withStore<T>(
-  mode: IDBTransactionMode,
-  action: (store: IDBObjectStore) => IDBRequest<T>
-): Promise<T> {
+async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => T): Promise<T> {
   const db = await openDatabase()
   try {
     return await new Promise<T>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, mode)
-      const store = transaction.objectStore(STORE_NAME)
-      const request = action(store)
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error ?? new Error('本地离线数据库操作失败'))
+      transaction.onabort = () => reject(transaction.error ?? new Error('本地离线数据库事务已中止'))
+      try {
+        const result = action(transaction.objectStore(STORE_NAME))
+        transaction.oncomplete = () => resolve(result)
+      } catch (error) {
+        transaction.abort()
+        reject(error)
+      }
     })
   } finally {
     db.close()
   }
 }
 
-/** 读取一个键；不存在返回 null。 */
-export async function kvGet<T>(key: string): Promise<T | null> {
-  if (!isIndexedDbAvailable()) {
-    return (memoryStore.get(key) as T | undefined) ?? null
+export async function kvRead(keys: readonly string[]): Promise<Map<string, unknown>> {
+  const values = new Map<string, unknown>()
+  if (typeof indexedDB === 'undefined') {
+    for (const key of keys) values.set(key, memoryStore.get(key))
+    return values
   }
-  try {
-    const value = await withStore<unknown>('readonly', (store) => store.get(key))
-    return (value as T | undefined) ?? null
-  } catch (error) {
-    console.warn('[offline] 读取本地快照失败，暂用内存数据', error)
-    return (memoryStore.get(key) as T | undefined) ?? null
-  }
+  return withStore('readonly', store => {
+    for (const key of keys) {
+      const request = store.get(key)
+      request.onsuccess = () => { values.set(key, request.result) }
+    }
+    return values
+  })
 }
 
-/** 写入一个键。 */
-export async function kvPut(key: string, value: unknown): Promise<void> {
-  if (!isIndexedDbAvailable()) {
-    memoryStore.set(key, value)
-    return
+/** Check ownership and store all slices and metadata within the same transaction. */
+export async function kvWrite(
+  values: Map<string, unknown>,
+  ownerKey: string,
+  keepExisting: (owner: unknown) => boolean,
+  canWrite: () => boolean
+): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') {
+    if (!canWrite()) return false
+    if (!keepExisting(memoryStore.get(ownerKey))) memoryStore.clear()
+    for (const [key, value] of values) memoryStore.set(key, value)
+    return true
   }
-  try {
-    await withStore<IDBValidKey>('readwrite', (store) => store.put(value, key))
-    memoryStore.delete(key)
-  } catch (error) {
-    console.warn('[offline] 写入本地快照失败，暂用内存数据', error)
-    memoryStore.set(key, value)
-  }
+  const result = await withStore('readwrite', store => {
+    const state = { written: false }
+    const request = store.get(ownerKey)
+    request.onsuccess = () => {
+      if (!canWrite()) return
+      if (!keepExisting(request.result)) store.clear()
+      for (const [key, value] of values) store.put(value, key)
+      state.written = true
+    }
+    return state
+  })
+  return result.written
 }
 
-/** 清空全部本地数据（退出登录时必须调用）。 */
-export async function kvClear(): Promise<void> {
-  memoryStore.clear()
-  if (!isIndexedDbAvailable()) {
-    return
-  }
-  try {
-    await withStore<undefined>('readwrite', (store) => store.clear())
-  } catch (error) {
-    console.warn('[offline] 清理本地快照失败', error)
+export async function kvClear(canClear: () => boolean): Promise<void> {
+  if (canClear()) memoryStore.clear()
+  if (typeof indexedDB !== 'undefined') {
+    await withStore('readwrite', store => {
+      // 请求被调度后再比对：另一标签页可能已完成清理并写入新快照。
+      store.count().onsuccess = () => { if (canClear()) store.clear() }
+    })
   }
 }

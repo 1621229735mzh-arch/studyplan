@@ -8,7 +8,7 @@ public record DayProgressRequest(
     @Min(0) Integer durationMinutes,
     @NotBlank @Size(max=4000) String revision,
     @NotBlank @Size(max=64) String clientToken,
-    @DecimalMin("0.000001") @Digits(integer=12,fraction=6) BigDecimal actualAmount,
+    @DecimalMin("0.000001") @Digits(integer=8,fraction=6) BigDecimal actualAmount,
     @Size(max=500) String note, @Min(1) Integer problemNumber,
     @Min(1) Integer completedPage, @jakarta.validation.Valid StudyTimeRange timeRange) {
     public DayProgressRequest(LocalDate date, Long taskId, BigDecimal completionPercent, Integer durationMinutes, String revision,

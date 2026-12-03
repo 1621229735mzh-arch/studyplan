@@ -1,5 +1,6 @@
 package com.kaoyan.study.review.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.settings.service.StudyDay;
 
 import com.kaoyan.study.common.exception.BusinessException;
@@ -155,7 +156,7 @@ public class ReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewRecordResponse recordReview(ReviewRecordCreateRequest request) {
         automatic.lockSource(request.reviewItemId());
-        return recordReview(request, submissionHash(request.toString()));
+        return recordReview(request, TextDigest.sha256(request.toString()));
     }
 
     private ReviewRecordResponse recordReview(ReviewRecordCreateRequest request, String hash) {
@@ -235,7 +236,7 @@ public class ReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReviewRecordResponse recordDayProgress(ReviewDayProgressRequest request) {
         automatic.lockSource(request.reviewItemId());
-        String hash=submissionHash(request.toString());
+        String hash=TextDigest.sha256(request.toString());
         var item = reviewMapper.findItemByIdForUpdate(request.reviewItemId());
         if (item == null) throw new NotFoundException("复习项不存在");
         var retry = reviewMapper.findRecordByToken(request.clientToken());
@@ -415,9 +416,6 @@ public class ReviewService {
         };
     }
 
-    private static String submissionHash(String value) {
-        return com.kaoyan.study.plan.service.PlanImportService.digest(value);
-    }
     private void verifyRetry(ReviewRecord record,String hash,Long itemId,LocalDate date) {
         if (!itemId.equals(record.getReviewItemId()) || !date.equals(record.getReviewDate())
                 || record.getSubmissionHash()!=null && !hash.equals(record.getSubmissionHash()))

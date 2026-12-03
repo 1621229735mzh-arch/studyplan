@@ -1,5 +1,6 @@
 package com.kaoyan.study.review.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.common.exception.*;
 import com.kaoyan.study.review.dto.ReviewFeedbackCorrection.*;
 import com.kaoyan.study.review.dto.ReviewRecordResponse;
@@ -51,7 +52,7 @@ public class ReviewFeedbackService {
     public Result correct(Long id, Request request) {
         automatic.lockSource(id);
         var item=require(id,true);
-        String hash=com.kaoyan.study.plan.service.PlanImportService.digest(id+":"+request);
+        String hash=TextDigest.sha256(id+":"+request);
         var retry=corrections.retry(request.clientToken());
         if (retry!=null) {
             if (!hash.equals(retry.requestHash())) throw new ConflictException("TOKEN_REUSED","提交令牌已用于其他更正");

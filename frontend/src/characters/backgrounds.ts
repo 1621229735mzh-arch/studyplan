@@ -301,7 +301,7 @@ function makeBackdrop(id: PortraitSceneId): PortraitBackdrop {
   }
 }
 
-export function resolvePortraitBackdrop(portrait?: Portrait): PortraitBackdrop {
+export function resolvePortraitBackdrop(portrait?: Pick<Portrait, 'id' | 'character' | 'costume' | 'variant'>): PortraitBackdrop {
   if (!portrait) {
     return { id: 'classic-canvas', url: defaultCanvasUrl, fallbackUrl: defaultCanvasUrl }
   }

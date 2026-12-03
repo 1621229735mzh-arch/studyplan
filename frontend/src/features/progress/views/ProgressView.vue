@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { onCandleMove } from '@/composables/useCandleSheen'
+import { onCard3DLeave, onCard3DMove } from '@/composables/useCard3D'
+import { academicSubjects } from '@/features/settings/academicSubjects'
 import { directions } from '../catalog'
 </script>
 <template>
   <div class="study-workspace progress-home">
     <header class="workspace-header"><div><span class="workspace-eyebrow">看清学到哪里</span><h1>学习进度</h1><p>选择一个方向，查看课程与资料的完整学习进度。</p></div><RouterLink to="/learning">回看学习记录 ↗</RouterLink></header>
-    <nav class="direction-grid" aria-label="四个学习方向">
-      <RouterLink v-for="direction in directions" :key="direction.key" :to="`/progress/${direction.key}`" class="direction-entry" @pointermove="onCandleMove">
-        <span class="direction-symbol" aria-hidden="true">{{ direction.symbol }}</span><span class="direction-en">{{ direction.subtitle }}</span><h2>{{ direction.title }}</h2><span class="direction-action">进入查看 <span aria-hidden="true">↗</span></span>
+    <nav class="direction-grid" aria-label="学习方向">
+      <RouterLink
+        v-for="direction in directions"
+        :key="direction.key"
+        :to="`/progress/${direction.key}`"
+        :class="['direction-entry', `direction-entry--${direction.key.toLowerCase()}`]"
+        @pointermove="onCard3DMove"
+        @pointerleave="onCard3DLeave"
+      >
+        <span class="direction-glint" aria-hidden="true" />
+        <span class="direction-symbol" aria-hidden="true">{{ direction.symbol }}</span>
+        <span class="direction-en">{{ direction.subtitle }}</span>
+        <h2>{{ direction.title }}</h2>
+        <div v-if="direction.key === 'ACADEMIC'" class="direction-subjects" aria-label="包含期末四科">
+          <span v-for="subject in academicSubjects" :key="subject">{{ subject }}</span>
+        </div>
+        <span class="direction-action">进入查看 <span aria-hidden="true">↗</span></span>
       </RouterLink>
     </nav>
   </div>
@@ -23,6 +38,7 @@ import { directions } from '../catalog'
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+  perspective: 1100px;
 }
 
 .direction-entry {
@@ -33,6 +49,9 @@ import { directions } from '../catalog'
   --dir-damask: url('../../../assets/theme/chapter-ochre.webp');
   position: relative;
   isolation: isolate;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  will-change: transform;
   display: flex;
   flex-direction: column;
   padding: 28px 30px 24px;
@@ -54,7 +73,7 @@ import { directions } from '../catalog'
     inset 0 2px 6px rgba(232, 212, 170, 0.14),
     0 0 0 1.5px rgba(8, 7, 6, 0.90),
     0 14px 30px rgba(4, 4, 4, 0.82);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 /* 四角黄铜铆钉 + 悬停斜向烛光掠影 */
@@ -82,7 +101,7 @@ import { directions } from '../catalog'
   z-index: 0;
 }
 
-.direction-entry:nth-child(1) {
+.direction-entry--math {
   --dir-vol: 'VOL. I · ';
   --dir-accent: #e0b36a;
   --dir-bg: var(--kaoyan-ochre-plate);
@@ -91,7 +110,7 @@ import { directions } from '../catalog'
   --dir-crest-border: #cfa96b;
 }
 
-.direction-entry:nth-child(2) {
+.direction-entry--english {
   --dir-vol: 'VOL. II · ';
   --dir-accent: #b898d4;
   --dir-bg: var(--kaoyan-amethyst-plate);
@@ -100,7 +119,7 @@ import { directions } from '../catalog'
   --dir-crest-border: #a38cb8;
 }
 
-.direction-entry:nth-child(3) {
+.direction-entry--politics {
   --dir-vol: 'VOL. III · ';
   --dir-accent: #d4828a;
   --dir-bg: linear-gradient(160deg, #3c1b20 0%, #271316 60%, #1c0e10 100%);
@@ -109,7 +128,7 @@ import { directions } from '../catalog'
   --dir-crest-border: #c8977a;
 }
 
-.direction-entry:nth-child(4) {
+.direction-entry--cs408 {
   --dir-vol: 'VOL. IV · ';
   --dir-accent: #7ec2a0;
   --dir-bg: var(--kaoyan-malachite-plate);
@@ -118,15 +137,105 @@ import { directions } from '../catalog'
   --dir-crest-border: #87b09c;
 }
 
+/* 第五卷·学科：青金石深钴蓝（Lapis Sapphire），双列末项独占通栏，消除五卡网格右下空洞 */
+.direction-entry--academic {
+  --dir-vol: 'VOL. V · ';
+  --dir-accent: #8cb8e6;
+  --dir-bg: linear-gradient(156deg, #1d2d44 0%, #142031 58%, #0e1622 100%);
+  --dir-damask: linear-gradient(148deg, rgba(40, 68, 108, 0.58) 0%, rgba(16, 28, 46, 0.78) 100%);
+  --dir-crest-bg: radial-gradient(circle at 36% 32%, #3f72ab 0%, #203e64 68%, #0f2036 100%);
+  --dir-crest-border: #96b8de;
+}
+
+.direction-entry:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  min-height: 174px;
+}
+
+.direction-entry--academic h2 {
+  margin: 8px 0 14px;
+}
+
+.direction-subjects {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-right: 68px;
+}
+
+.direction-subjects span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(140, 184, 230, 0.34);
+  background: linear-gradient(180deg, rgba(24, 38, 58, 0.84) 0%, rgba(15, 24, 38, 0.90) 100%);
+  box-shadow: inset 0 1px 0 rgba(196, 224, 252, 0.14), 0 2px 6px rgba(0, 0, 0, 0.48);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  color: #d6e4f4;
+}
+
+.direction-subjects span::before {
+  content: '';
+  width: 4.5px;
+  height: 4.5px;
+  transform: rotate(45deg);
+  background: #8cb8e6;
+  box-shadow: 0 0 5px rgba(140, 184, 230, 0.65);
+}
+
 .direction-entry:hover {
-  transform: translateY(-2px);
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);
   border-color: var(--kaoyan-gold-bright);
   filter: brightness(1.08);
+  box-shadow:
+    inset 0 0 0 4px rgba(14, 12, 10, 0.88),
+    inset 0 0 0 5px rgba(212, 180, 122, 0.42),
+    inset 0 2px 8px rgba(246, 224, 176, 0.22),
+    0 0 0 1.5px rgba(8, 7, 6, 0.90),
+    0 22px 42px rgba(0, 0, 0, 0.90);
   text-decoration: none;
+}
+
+.direction-entry:hover .direction-symbol {
+  transform: translateZ(26px) scale(1.05);
+}
+
+.direction-entry:hover h2 {
+  transform: translateZ(16px);
 }
 
 .direction-entry:hover::after {
   opacity: 1;
+}
+
+.direction-glint {
+  position: absolute;
+  inset: -20% auto -20% -65%;
+  width: 48%;
+  z-index: 2;
+  pointer-events: none;
+  transform: skewX(-24deg) translateX(0);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 240, 198, 0.08) 32%, rgba(252, 232, 178, 0.30) 50%, rgba(255, 240, 198, 0.08) 68%, transparent 100%);
+  opacity: 0;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.direction-entry:hover .direction-glint {
+  transform: skewX(-24deg) translateX(380%);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .direction-glint {
+    display: none;
+  }
 }
 
 .direction-entry:focus-visible {
@@ -150,6 +259,7 @@ import { directions } from '../catalog'
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
   line-height: 1;
   z-index: 1;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .direction-symbol::before {
@@ -192,6 +302,7 @@ import { directions } from '../catalog'
   color: #f4e8d2;
   text-shadow: var(--kaoyan-chisel-text);
   margin: 10px 0 28px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .direction-action {
@@ -231,13 +342,34 @@ import { directions } from '../catalog'
   }
 
   .direction-en {
-    font-size: 10px;
-    letter-spacing: 1px;
+    font-size: 9.5px;
+    letter-spacing: 0.8px;
+    padding-right: 44px;
+    line-height: 1.35;
   }
 
   .direction-entry h2 {
     font-size: 22px;
     margin: 8px 0 18px;
+  }
+
+  .direction-entry:last-child:nth-child(odd) {
+    min-height: 152px;
+  }
+
+  .direction-entry--academic h2 {
+    margin: 6px 0 10px;
+  }
+
+  .direction-subjects {
+    gap: 6px;
+    margin-bottom: 12px;
+    padding-right: 44px;
+  }
+
+  .direction-subjects span {
+    padding: 3px 8px;
+    font-size: 11px;
   }
 }
 </style>

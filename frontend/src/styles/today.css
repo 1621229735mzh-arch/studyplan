@@ -19,7 +19,7 @@
   gap: 11px;
 }
 
-/* 顶部“今日任务”横幅：四角切角青铜包角框 + 深酒褐暗纹底 + 中部左指哥特尖拱红宝石 + 右侧青铜浑天玫瑰窗 */
+/* 顶部“今日任务”横幅：四角切角青铜包角框 + 深酒褐暗纹底 + 中部左指哥特尖拱红宝石烛脉 + 右侧极慢运转青铜浑天星盘 */
 .today-hero {
   position: relative;
   display: flex;
@@ -27,23 +27,74 @@
   justify-content: space-between;
   flex-wrap: nowrap;
   gap: 16px;
-  min-height: 126px;
-  padding: 20px 24px 20px 28px;
+  min-height: 128px;
+  padding: 20px 24px 22px 28px;
   border: 0;
   border-radius: 5px;
   overflow: hidden;
   background-color: #1A1214;
-  background-image: url('../assets/theme/royal-banner.webp');
-  background-size: 100% 100%;
-  background-position: center center;
+  background-image:
+    radial-gradient(ellipse 52% 84% at 14% 24%, rgba(246, 206, 134, 0.11) 0%, transparent 66%),
+    url('../assets/theme/royal-banner.webp');
+  background-size: 100% 100%, 100% 100%;
+  background-position: center center, center center;
   box-shadow:
-    0 0 0 1.5px rgba(8, 7, 6, 0.90),
-    0 12px 28px rgba(4, 4, 4, 0.82);
+    inset 0 1px 0 rgba(240, 214, 162, 0.24),
+    0 0 0 1.5px rgba(8, 7, 6, 0.92),
+    0 14px 32px rgba(3, 2, 2, 0.86);
 }
 
 .today-hero::before,
 .today-hero::after {
   display: none;
+}
+
+@keyframes kaoyanAstrolabeOrbit {
+  from {
+    transform: translateY(-50%) rotate(0deg);
+  }
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
+}
+
+@keyframes kaoyanRubyPulse {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+/* 右侧叠印极慢公转青铜浑天仪刻度（108 秒一圈，常驻低噪古董仪式感） */
+.today-hero__astrolabe {
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  width: 224px;
+  height: 224px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.62;
+  filter: drop-shadow(0 0 6px rgba(226, 186, 110, 0.22));
+  animation: kaoyanAstrolabeOrbit 108s linear infinite;
+}
+
+/* 中部哥特尖拱红宝石核心的暖红烛光脉动 */
+.today-hero__ruby-glow {
+  position: absolute;
+  left: 52.8%;
+  top: 50%;
+  width: 96px;
+  height: 76px;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(214, 62, 74, 0.34) 0%, rgba(154, 34, 46, 0.14) 44%, transparent 74%);
+  animation: kaoyanRubyPulse 5.6s ease-in-out infinite;
 }
 
 .today-hero__copy {
@@ -89,14 +140,14 @@
 
 .today-hero__meter {
   position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 3px;
-  height: 3px;
+  left: 22px;
+  right: 22px;
+  bottom: 8px;
+  height: 4px;
   border-radius: 2px;
-  background: rgba(10, 9, 8, 0.82);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.92);
-  overflow: hidden;
+  background: rgba(10, 9, 8, 0.86);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.94), 0 0 0 1px rgba(74, 56, 34, 0.45);
+  overflow: visible;
   z-index: 2;
   pointer-events: none;
 }
@@ -105,14 +156,41 @@
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #4b8a6b 0%, #86c4a0 58%, #e8c988 100%);
-  box-shadow: 0 0 8px rgba(212, 180, 122, 0.45);
+  background: linear-gradient(90deg, #3e7c5d 0%, #78be98 54%, #e8c780 92%, #fff1c8 100%);
+  box-shadow: 0 0 10px rgba(226, 190, 114, 0.55);
   transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.today-hero__node {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1.5px;
+  background: radial-gradient(circle at 35% 32%, #473c2f 0%, #1d1814 68%, #0f0c0a 100%);
+  border: 1.4px solid rgba(182, 148, 96, 0.68);
+  box-shadow:
+    0 0 0 1.5px rgba(10, 8, 6, 0.90),
+    inset 0 1px 1px rgba(236, 212, 168, 0.22);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.32s ease, border-color 0.32s ease, box-shadow 0.32s ease;
+}
+
+.today-hero__node.is-lit {
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
+  background: radial-gradient(circle at 32% 30%, #fffdf0 0%, #f8da92 44%, #bf8838 100%);
+  border-color: #fff5d2;
+  box-shadow:
+    0 0 0 1.5px rgba(20, 14, 8, 0.90),
+    0 0 10px rgba(248, 212, 130, 0.95),
+    0 0 20px rgba(228, 176, 82, 0.56);
+}
+
 .today-hero--complete .today-hero__meter-fill {
-  background: linear-gradient(90deg, #c49b4e 0%, #f8e5b4 50%, #c49b4e 100%);
-  box-shadow: 0 0 12px rgba(240, 208, 134, 0.72);
+  background: linear-gradient(90deg, #c49b4e 0%, #fae8bc 50%, #c49b4e 100%);
+  box-shadow: 0 0 12px rgba(240, 208, 134, 0.78);
 }
 
 .today-eyebrow::before {
@@ -242,6 +320,62 @@
   }
 }
 
+/* 暗黑 4 教堂彩窗多面切割宝石折光微扫（严格裁切于正中宝石菱面内，7.6 秒一次低噪闪光） */
+@keyframes kaoyanGemPrismSweep {
+  0%,
+  72% {
+    transform: translate(-125%, -20%) rotate(28deg);
+    opacity: 0;
+  }
+  82% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(145%, 20%) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+.metric-gem-sheen {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 19%;
+  height: 82%;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(50% 2%, 94% 38%, 94% 62%, 50% 98%, 6% 62%, 6% 38%);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.metric-gem-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -25% -40%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 34%,
+    var(--metric-gem-flash, rgba(255, 248, 224, 0.56)) 50%,
+    rgba(255, 255, 255, 0.08) 66%,
+    transparent 100%
+  );
+  animation: kaoyanGemPrismSweep 7.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.summary-metric--active .metric-gem-sheen::before {
+  animation-delay: -2.5s;
+}
+
+.summary-metric--pending .metric-gem-sheen::before {
+  animation-delay: -5.1s;
+}
+
+.summary-metric:hover .metric-gem-sheen {
+  filter: drop-shadow(0 0 8px var(--metric-num-glow));
+}
+
 /* 右侧计数舱微弱矿物烛光漫反射（缓慢矿石呼吸微光）+ 鼠标随动青铜微光 */
 .summary-metric::before {
   content: '';
@@ -262,7 +396,7 @@
   inset: 10px 6px 4px;
   border-radius: 5px;
   z-index: 0;
-  background: radial-gradient(circle 120px at var(--mx, 50%) var(--my, 50%), rgba(248, 228, 184, 0.14) 0%, transparent 72%);
+  background: radial-gradient(circle 130px at var(--mx, 50%) var(--my, 50%), rgba(248, 228, 184, 0.16) 0%, transparent 72%);
   opacity: 0;
   transition: opacity 0.22s ease;
   pointer-events: none;
@@ -274,31 +408,34 @@
 
 .summary-metric--done {
   background-image: url('../assets/theme/metric-malachite.webp');
-  --metric-aura: rgba(102, 198, 148, 0.16);
+  --metric-aura: rgba(102, 198, 148, 0.18);
+  --metric-gem-flash: rgba(182, 255, 218, 0.62);
   --metric-label-foil: linear-gradient(180deg, #F4FBF5 0%, #D6EAE0 44%, #82A696 72%, #C4DDD0 100%);
   --metric-num-foil: linear-gradient(180deg, #FFFFFF 0%, #D9F7E7 30%, #7AC49F 62%, #447D61 74%, #C4F0D8 100%);
   --metric-unit-foil: linear-gradient(180deg, #CFE4D8 0%, #7C9D8C 100%);
-  --metric-num-glow: rgba(114, 214, 162, 0.42);
+  --metric-num-glow: rgba(114, 214, 162, 0.46);
   --metric-etch-line: linear-gradient(90deg, transparent 0%, rgba(168, 214, 188, 0.52) 50%, transparent 100%);
 }
 
 .summary-metric--active {
   background-image: url('../assets/theme/metric-amethyst.webp');
-  --metric-aura: rgba(168, 122, 224, 0.17);
+  --metric-aura: rgba(168, 122, 224, 0.19);
+  --metric-gem-flash: rgba(236, 198, 255, 0.64);
   --metric-label-foil: linear-gradient(180deg, #FAF5FF 0%, #E1D3F0 44%, #9A84B4 72%, #D4C3E6 100%);
   --metric-num-foil: linear-gradient(180deg, #FFFFFF 0%, #ECD8FF 30%, #B186DC 62%, #68448F 74%, #E4CEFA 100%);
   --metric-unit-foil: linear-gradient(180deg, #DDD0EC 0%, #8E7AA6 100%);
-  --metric-num-glow: rgba(182, 132, 236, 0.46);
+  --metric-num-glow: rgba(182, 132, 236, 0.50);
   --metric-etch-line: linear-gradient(90deg, transparent 0%, rgba(198, 168, 232, 0.52) 50%, transparent 100%);
 }
 
 .summary-metric--pending {
   background-image: url('../assets/theme/metric-ochre.webp');
-  --metric-aura: rgba(226, 160, 66, 0.18);
+  --metric-aura: rgba(226, 160, 66, 0.20);
+  --metric-gem-flash: rgba(255, 232, 168, 0.66);
   --metric-label-foil: linear-gradient(180deg, #FFF9EB 0%, #EED6A4 44%, #AD8748 72%, #E2C488 100%);
   --metric-num-foil: linear-gradient(180deg, #FFFDF4 0%, #FCE1A0 30%, #D4963C 62%, #7D4E15 74%, #F7D586 100%);
   --metric-unit-foil: linear-gradient(180deg, #E8D09E 0%, #9E7C44 100%);
-  --metric-num-glow: rgba(238, 170, 68, 0.48);
+  --metric-num-glow: rgba(238, 170, 68, 0.52);
   --metric-etch-line: linear-gradient(90deg, transparent 0%, rgba(232, 192, 118, 0.56) 50%, transparent 100%);
 }
 
@@ -386,6 +523,35 @@
   letter-spacing: 0.4px;
 }
 
+/* 桌面悬停时在罗马数字旁柔和浮出清晰阿拉伯数字小标（不改动 DOM 文本） */
+.summary-metric strong[data-arabic]::after {
+  content: attr(data-arabic);
+  position: absolute;
+  right: -2px;
+  bottom: -10px;
+  font-family: var(--kaoyan-sans-font);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #efe2c8;
+  -webkit-text-fill-color: #efe2c8;
+  background: rgba(14, 11, 9, 0.88);
+  border: 1px solid rgba(196, 164, 107, 0.46);
+  border-radius: 2px;
+  padding: 1px 4px;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+  filter: none;
+}
+
+.summary-metric:hover strong[data-arabic]::after {
+  opacity: 0.92;
+  transform: translateY(0);
+}
+
 /* 左侧 45° 旋转同色系做旧矿物石金属双线菱形徽标（复刻目标图三色包浆菱形扣） */
 .metric-icon {
   position: relative;
@@ -446,6 +612,7 @@
 
 .quest-link {
   position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -469,6 +636,23 @@
   text-align: left;
   cursor: pointer;
   transition: filter 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.quest-link::after {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px -60%;
+  width: 44%;
+  transform: skewX(-24deg) translateX(0);
+  background: linear-gradient(90deg, transparent 0%, rgba(252, 234, 184, 0.24) 50%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.quest-link:hover::after {
+  transform: skewX(-24deg) translateX(380%);
+  opacity: 1;
 }
 
 .quest-link:hover {
@@ -684,44 +868,87 @@
   gap: 16px;
 }
 
-/* 任务卷宗主面板：圆润倒角凹陷风化裂纹石壁底板 + 切换章节克制羊皮纸展开渐现 */
+/* 任务卷宗主面板：16 世纪压纹小牛皮书封 + 四角铸铜护角 + 左侧书脊折页暗影 + 260ms 实体翻页渐现 */
 @keyframes questChapterReveal {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: perspective(900px) rotateX(1.6deg) translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: perspective(900px) rotateX(0deg) translateY(0);
   }
 }
 
 .quest-chapter {
+  position: relative;
+  isolation: isolate;
   scroll-margin-top: 72px;
   min-width: 0;
-  border: 1.5px solid rgba(132, 112, 82, 0.34);
-  border-radius: 10px;
+  border: 1.5px solid rgba(176, 144, 94, 0.42);
+  border-top-color: rgba(212, 178, 118, 0.56);
+  border-radius: 8px;
   overflow: hidden;
-  background-color: #161817;
+  background-color: #171214;
   background-image:
-    linear-gradient(180deg, rgba(16, 18, 17, 0.28) 0%, rgba(12, 14, 13, 0.42) 100%),
-    url('../assets/theme/weathered-slate.webp');
-  background-size: 100% 100%, 480px 480px;
+    radial-gradient(ellipse 68% 36% at 18% 0%, rgba(232, 188, 114, 0.08) 0%, transparent 62%),
+    linear-gradient(90deg, rgba(6, 4, 4, 0.72) 0%, rgba(12, 8, 9, 0.28) 14px, transparent 34px, transparent calc(100% - 22px), rgba(6, 4, 4, 0.46) 100%),
+    linear-gradient(180deg, rgba(20, 14, 16, 0.44) 0%, rgba(12, 9, 11, 0.62) 100%),
+    var(--kaoyan-leather-tile);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 280px 280px;
   box-shadow:
-    inset 0 0 26px rgba(4, 5, 5, 0.66),
-    inset 0 2px 4px rgba(196, 164, 107, 0.14),
-    0 0 0 1.5px rgba(8, 8, 7, 0.88),
-    0 14px 32px rgba(4, 4, 4, 0.80);
-  animation: questChapterReveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    inset 0 0 0 3px rgba(9, 7, 7, 0.86),
+    inset 0 0 0 4px rgba(178, 146, 94, 0.20),
+    inset 0 0 32px rgba(4, 3, 3, 0.72),
+    0 0 0 1.5px rgba(8, 7, 6, 0.92),
+    0 18px 40px rgba(2, 2, 2, 0.86);
+  animation: questChapterReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 典籍四角铸铜金属护角（BG3 / 霍格沃茨重装皮革古籍角包铜） */
+.quest-chapter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background-image:
+    var(--kaoyan-corner-boss-tl),
+    var(--kaoyan-corner-boss-tr),
+    var(--kaoyan-corner-boss-bl),
+    var(--kaoyan-corner-boss-br);
+  background-repeat: no-repeat;
+  background-position: left top, right top, left bottom, right bottom;
+  background-size: 28px 28px;
+}
+
+/* 左侧书脊压纹装订缝线 */
+.quest-chapter::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 96px;
+  bottom: 18px;
+  width: 2px;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(204, 168, 108, 0.24) 0 6px,
+    transparent 6px 12px
+  );
+  opacity: 0.72;
 }
 
 .quest-heading {
   position: relative;
+  z-index: 2;
   isolation: isolate;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 20px 26px;
+  padding: 20px 62px 20px 26px;
   border-radius: 9px 9px 4px 4px;
   border-bottom: 1px solid rgba(124, 106, 82, 0.38);
   /* 外层 5px 磨损古铜铁框槽座（主线 / 每日 / 支线统一物理镶嵌结构） */
@@ -807,6 +1034,99 @@
   z-index: 2;
 }
 
+/* 霍格沃茨/老滚风悬垂丝绸燕尾书签缎带（按章节配色：主线赭金 / 每日酒红 / 支线普鲁士蓝） */
+.quest-ribbon {
+  position: absolute;
+  top: 2px;
+  right: 22px;
+  z-index: 3;
+  width: 28px;
+  height: 70px;
+  pointer-events: none;
+  transform-origin: center top;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.78));
+  --ribbon-top: #922734;
+  --ribbon-mid: #611621;
+  --ribbon-bot: #3c0c13;
+}
+
+.quest-heading:hover .quest-ribbon {
+  transform: rotate(-2.2deg) translateY(1px);
+}
+
+.quest-chapter--main .quest-ribbon {
+  --ribbon-top: #9a6526;
+  --ribbon-mid: #684115;
+  --ribbon-bot: #3f250a;
+}
+
+.quest-chapter--side .quest-ribbon {
+  --ribbon-top: #2f616f;
+  --ribbon-mid: #1d404a;
+  --ribbon-bot: #10262d;
+}
+
+.quest-ribbon::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: -3px;
+  right: -3px;
+  height: 7px;
+  z-index: 2;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e5c686 0%, #a58044 48%, #5b421f 100%);
+  border: 1px solid rgba(20, 14, 8, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 214, 0.62),
+    0 2px 5px rgba(0, 0, 0, 0.82);
+}
+
+.quest-ribbon__silk {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 3px,
+      rgba(238, 206, 138, 0.62) 3px,
+      rgba(238, 206, 138, 0.62) 4px,
+      transparent 4px,
+      transparent calc(100% - 4px),
+      rgba(238, 206, 138, 0.62) calc(100% - 4px),
+      rgba(238, 206, 138, 0.62) calc(100% - 3px),
+      transparent calc(100% - 3px)
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255, 242, 212, 0.14) 0%,
+      rgba(255, 242, 212, 0.02) 32%,
+      rgba(0, 0, 0, 0.18) 68%,
+      rgba(255, 232, 190, 0.10) 100%
+    ),
+    linear-gradient(180deg, var(--ribbon-top) 0%, var(--ribbon-mid) 56%, var(--ribbon-bot) 100%);
+  box-shadow: inset 0 6px 8px rgba(0, 0, 0, 0.52);
+}
+
+.quest-ribbon__silk::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: radial-gradient(circle at 34% 30%, #fff4cf 0%, #d4ab60 56%, #775623 100%);
+  border: 1px solid rgba(28, 18, 8, 0.88);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 248, 224, 0.72),
+    0 2px 4px rgba(0, 0, 0, 0.72);
+}
+
 /* 45° 旋转做旧铸铁/锡青铜立体斜坡浮雕章徽（复刻目标图厚重金属倒角菱形章） */
 .quest-emblem {
   display: grid;
@@ -863,7 +1183,7 @@
 
 .quest-context {
   margin-left: auto;
-  align-self: flex-start;
+  align-self: center;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
@@ -901,7 +1221,9 @@
 }
 
 .subject-section {
-  padding: 0 22px 16px;
+  position: relative;
+  z-index: 2;
+  padding: 2px 24px 18px 26px;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -909,34 +1231,42 @@
   box-shadow: none;
 }
 
+.subject-section::before {
+  display: none;
+}
+
 .subject-section + .subject-section {
-  border-top: 1px solid var(--kaoyan-border);
+  border-top: 1px solid rgba(186, 152, 96, 0.22);
 }
 
 .subject-heading {
   position: relative;
-  padding: 16px 0 10px;
+  padding: 16px 0 11px;
 }
 
+/* 泥金手抄本学科章标 + Buly 1803 铜版画双细线分隔 */
 .subject-heading h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   font-family: var(--kaoyan-display-font);
-  color: var(--kaoyan-gold-bright);
-  font-size: 14px;
+  color: #f0d394;
+  font-size: 14.5px;
   font-weight: 700;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.9px;
   text-shadow: var(--kaoyan-chisel-text);
 }
 
 .subject-heading h3::after {
   content: '';
   flex: 1;
-  height: 1px;
+  height: 4px;
   margin-left: 6px;
-  background: linear-gradient(90deg, rgba(196, 164, 107, 0.44) 0%, rgba(196, 164, 107, 0.14) 72%, transparent 100%);
+  border-top: 1px solid rgba(212, 176, 112, 0.44);
+  border-bottom: 1px solid rgba(196, 160, 98, 0.16);
+  mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.72) 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.72) 68%, transparent 100%);
 }
 
 .subject-heading::after {
@@ -944,17 +1274,23 @@
   position: absolute;
   right: 2px;
   top: 50%;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   transform: translateY(-20%) rotate(45deg);
-  background: rgba(196, 164, 107, 0.42);
+  background: radial-gradient(circle, #f2d492 0%, #8f6b36 72%);
+  border: 1px solid rgba(20, 14, 8, 0.88);
   pointer-events: none;
 }
 
 .subject-heading h3 .app-icon {
-  width: 17px;
-  height: 17px;
-  color: var(--kaoyan-gold);
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(206, 172, 112, 0.56);
+  background: linear-gradient(150deg, #3c291b 0%, #221710 68%, #150e0a 100%);
+  color: #f0d192;
+  box-shadow: inset 0 1px 0 rgba(252, 232, 190, 0.24), 0 2px 6px rgba(0, 0, 0, 0.68);
 }
 
 .checklist {
@@ -1025,13 +1361,43 @@
   padding: 0;
 }
 
+/* 古董木匣弹窗内的手抄任务纸签与矿物釉掌握反馈键 */
 .dialog-task {
+  position: relative;
+  font-family: var(--kaoyan-display-font);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.5;
+  letter-spacing: 0.3px;
   margin: 0 0 14px;
-  color: var(--kaoyan-text);
+  padding: 10px 14px;
+  border: 1px solid rgba(196, 162, 104, 0.44);
+  border-left: 3px solid var(--kaoyan-gold-bright);
+  border-radius: 3px;
+  background-color: #3d3124;
+  background-image:
+    linear-gradient(90deg, rgba(18, 12, 7, 0.42) 0%, rgba(22, 15, 9, 0.24) 100%),
+    var(--kaoyan-vellum-tile);
+  background-size: 100% 100%, 240px 240px;
+  box-shadow: inset 0 1px 0 rgba(250, 232, 192, 0.18), 0 4px 10px rgba(0, 0, 0, 0.45);
+  color: #f7efe0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.82);
   overflow-wrap: anywhere;
+}
+
+.mastery-radio-group :deep(.el-radio-button:nth-child(1) .el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: linear-gradient(180deg, #872b35 0%, #5c1c23 100%);
+  border-color: #d88a92;
+}
+
+.mastery-radio-group :deep(.el-radio-button:nth-child(2) .el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: linear-gradient(180deg, #986226 0%, #664016 100%);
+  border-color: #e6ba74;
+}
+
+.mastery-radio-group :deep(.el-radio-button:nth-child(3) .el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  background: linear-gradient(180deg, #3c7558 0%, #244a36 100%);
+  border-color: #92d4b0;
 }
 
 .field-label {
@@ -1070,7 +1436,7 @@
 
   .today-hero {
     min-height: 0;
-    padding: 14px 14px 12px;
+    padding: 14px 14px 22px;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
@@ -1081,6 +1447,14 @@
       url('../assets/theme/royal-banner.webp');
   }
 
+  .today-hero__meter {
+    left: 14px;
+    right: 14px;
+    bottom: 7px;
+  }
+
+  .today-hero__astrolabe,
+  .today-hero__ruby-glow,
   .today-eyebrow,
   .today-hero .today-hero__intro,
   .today-hero::after {
@@ -1136,38 +1510,73 @@
 
   .today-summary {
     gap: 8px;
-    padding-top: 0;
+    padding-top: 6px;
   }
 
+  /* 手机端保留顶部探出的微缩切面矿石菱扣（孔雀石绿 / 紫水晶 / 焦赭石） */
   .summary-metric {
     min-height: 0;
     margin-top: 0;
-    padding: 9px 8px;
+    padding: 13px 8px 8px;
     gap: 2px;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    border: 1px solid var(--kaoyan-gold-line);
+    border: 1px solid rgba(196, 164, 107, 0.56);
+    border-radius: 6px;
     filter: none;
+    overflow: visible;
     box-shadow:
-      inset 0 1px 0 rgba(226, 204, 162, 0.22),
-      inset 0 -2px 4px rgba(0, 0, 0, 0.65),
-      0 6px 14px rgba(4, 4, 4, 0.62);
+      inset 0 1px 0 rgba(236, 214, 172, 0.24),
+      inset 0 -2px 5px rgba(0, 0, 0, 0.72),
+      0 6px 14px rgba(4, 4, 4, 0.68);
   }
 
   .summary-metric--done {
     background-image: var(--kaoyan-malachite-plate);
+    --mobile-gem-fill: radial-gradient(circle at 34% 28%, #9be6be 0%, #458966 48%, #1a3a29 100%);
+    --mobile-gem-border: #b6e6cc;
   }
 
   .summary-metric--active {
     background-image: var(--kaoyan-amethyst-plate);
+    --mobile-gem-fill: radial-gradient(circle at 34% 28%, #dec2ff 0%, #7d57a8 48%, #2e1b44 100%);
+    --mobile-gem-border: #d8bef4;
   }
 
   .summary-metric--pending {
     min-height: 0;
     margin-top: 0;
-    padding-top: 9px;
+    padding-top: 13px;
     background-image: var(--kaoyan-ochre-plate);
+    --mobile-gem-fill: radial-gradient(circle at 34% 28%, #ffe4a6 0%, #c87f32 48%, #542d0d 100%);
+    --mobile-gem-border: #f0d294;
+  }
+
+  .metric-gem-sheen {
+    position: absolute;
+    left: 50%;
+    top: -7px;
+    width: 14px;
+    height: 14px;
+    transform: translateX(-50%) rotate(45deg);
+    clip-path: none;
+    border-radius: 2px;
+    background: var(--mobile-gem-fill);
+    border: 1.5px solid var(--mobile-gem-border);
+    box-shadow:
+      0 0 0 1.5px #16110c,
+      inset 1px 1px 2px rgba(255, 255, 255, 0.45),
+      0 2px 6px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+  }
+
+  .metric-gem-sheen::before {
+    animation: none;
+  }
+
+  .summary-metric strong[data-arabic]::after {
+    display: none;
   }
 
   .summary-metric::before,
@@ -1248,8 +1657,20 @@
 
   .quest-heading,
   .quest-chapter--daily .quest-heading {
-    padding: 13px 16px;
+    padding: 13px 46px 13px 16px;
     gap: 12px;
+  }
+
+  .quest-ribbon {
+    right: 12px;
+    width: 22px;
+    height: 54px;
+  }
+
+  .quest-ribbon__silk::after {
+    top: 22px;
+    width: 6px;
+    height: 6px;
   }
 
   .quest-emblem {
@@ -1276,6 +1697,14 @@
   .quest-heading p {
     font-size: 11px;
     margin-top: 2px;
+  }
+
+  .quest-chapter::before {
+    display: none;
+  }
+
+  .quest-chapter::after {
+    background-size: 20px 20px;
   }
 
   .subject-section {

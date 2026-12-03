@@ -1,21 +1,18 @@
 package com.kaoyan.study.learning.service;
 
+import com.kaoyan.study.learning.dto.StudyTaskChanged;
+import org.springframework.context.ApplicationEventPublisher;
+import com.kaoyan.study.plan.service.TaskContinuationService;
+import com.kaoyan.study.plan.service.TaskActivityService;
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.common.exception.NotFoundException;
-import com.kaoyan.study.learning.dto.DayLearningTaskView;
-import com.kaoyan.study.learning.dto.DayProgressRequest;
-import com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest;
-import com.kaoyan.study.learning.dto.DayConfirmationRequest;
 import com.kaoyan.study.learning.dto.StudyRecordCreateRequest;
 import com.kaoyan.study.learning.dto.StudyRecordUpdateRequest;
 import com.kaoyan.study.learning.dto.StudyRecordView;
 import com.kaoyan.study.learning.entity.StudyRecord;
 import com.kaoyan.study.learning.mapper.StudyRecordMapper;
-import com.kaoyan.study.plan.dto.DailyPlanItemView;
-import com.kaoyan.study.plan.entity.PlanSource;
 import com.kaoyan.study.plan.entity.Task;
-import com.kaoyan.study.plan.service.DailyPlanService;
 import com.kaoyan.study.plan.service.TaskService;
 import static com.kaoyan.study.plan.service.TaskActivityService.counted;
 import com.kaoyan.study.settings.service.StudyUnitService;
@@ -27,17 +24,9 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -50,33 +39,32 @@ import java.util.stream.Stream;
 public class StudyRecordService {
 
     private final TimeDraftService timeDrafts;
-    private final DailyPlanService dailyPlanService;
     private final SequenceLearningService sequences;
-    private final com.kaoyan.study.plan.service.TaskSequenceService sequencePlans;
     private final ContinuationLearningService continuedLearning;
-    private final com.kaoyan.study.plan.service.TaskContinuationService continuations;
-    private final com.kaoyan.study.plan.service.TaskActivityService activities;
+    private final TaskContinuationService continuations;
+    private final TaskActivityService activities;
     private final StudyRecordMapper studyRecordMapper;
     private final TaskService taskService;
     private final SubjectService subjectService;
     private final StudyUnitService studyUnitService;
-    private final org.springframework.context.ApplicationEventPublisher events;
+    private final ApplicationEventPublisher events;
 
     public StudyRecordService(StudyRecordMapper studyRecordMapper,
                               TaskService taskService,
                               SubjectService subjectService,
                               StudyUnitService studyUnitService,
-                              DailyPlanService dailyPlanService, SequenceLearningService sequences, com.kaoyan.study.plan.service.TaskActivityService activities,
-                              ContinuationLearningService continuedLearning,com.kaoyan.study.plan.service.TaskContinuationService continuations,
-                              org.springframework.context.ApplicationEventPublisher events,
-                              com.kaoyan.study.plan.service.TaskSequenceService sequencePlans, TimeDraftService timeDrafts) {
+                              SequenceLearningService sequences,
+                              TaskActivityService activities,
+                              ContinuationLearningService continuedLearning,
+                              TaskContinuationService continuations,
+                              ApplicationEventPublisher events,
+                              TimeDraftService timeDrafts) {
         this.timeDrafts = timeDrafts;
-        this.sequencePlans=sequencePlans;
         this.events = events;
-        this.continuedLearning=continuedLearning; this.continuations=continuations;
-        this.activities=activities;
-        this.sequences=sequences;
-        this.dailyPlanService = dailyPlanService;
+        this.continuedLearning = continuedLearning;
+        this.continuations = continuations;
+        this.activities = activities;
+        this.sequences = sequences;
         this.studyRecordMapper = studyRecordMapper;
         this.taskService = taskService;
         this.subjectService = subjectService;
@@ -113,17 +101,16 @@ public class StudyRecordService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public StudyRecordView create(StudyRecordCreateRequest request) {
-        return createEntry(request,false);
+        return createEntry(request, false, null, "record");
     }
-    private StudyRecordView createEntry(StudyRecordCreateRequest request,boolean activityCompleted) {
-        return createEntry(request,activityCompleted,null);
-    }
-    private StudyRecordView createEntry(StudyRecordCreateRequest request,boolean activityCompleted,BigDecimal continuationDelta) {
+
+    // DayLearningService calls this within the same transaction as its plan and version checks.
+    StudyRecordView createEntry(StudyRecordCreateRequest request, boolean activityCompleted,
+                                BigDecimal continuationDelta, String signature) {
         if (request.clientToken() != null && !request.clientToken().isBlank()) {
             StudyRecord existing = studyRecordMapper.findByClientToken(request.clientToken());
             if (existing != null) {
-                verifyCountRetry(existing,request.taskId(),request.recordDate(),request.amount());
-                sequences.verifyNumberRetry(existing,request.taskId(),request.recordDate(),request.amount(),request.problemNumber());
+                verifyCreateRetry(existing, request, signature);
                 return get(existing.getId());
             }
         }
@@ -134,6 +121,7 @@ public class StudyRecordService {
         record.setContent(request.content());
         record.setNote(request.note());
         record.setClientToken(request.clientToken());
+        record.setSubmissionSignature(request.clientToken() == null ? null : signature);
         record.setActivityCompleted(activityCompleted);
         record.setContinuationDelta(continuationDelta);
         applyTaskAndUnit(record, request.taskId(), request.subjectId(), request.unitId(),
@@ -142,10 +130,9 @@ public class StudyRecordService {
         // Recheck after taking the task lock: an identical retry may have committed while waiting.
         if (request.clientToken()!=null) {
             var retry=studyRecordMapper.findByClientToken(request.clientToken());
-            if (retry!=null) { verifyCountRetry(retry,request.taskId(),request.recordDate(),request.amount()); sequences.verifyNumberRetry(retry,request.taskId(),request.recordDate(),request.amount(),request.problemNumber()); return get(retry.getId()); }
+            if (retry!=null) { verifyCreateRetry(retry, request, signature); return get(retry.getId()); }
         }
-        if (continuations.streamId(request.taskId())!=null && continuedLearning.dayTasks(request.recordDate()).stream()
-                .noneMatch(t->t.id().equals(request.taskId())))
+        if (continuations.streamId(request.taskId())!=null && continuedLearning.dayTask(request.recordDate(),request.taskId()).isEmpty())
             throw new ConflictException("CONTINUATION_NOT_AVAILABLE","该内容尚未进入当天安排，请刷新当前学习内容");
         sequences.bind(record,request.sequenceItemId(),request.problemNumber(),null);
         try {
@@ -154,8 +141,7 @@ public class StudyRecordService {
             // 并发重复提交：唯一键兜底，返回已存在的那一条
             StudyRecord existing = studyRecordMapper.findByClientToken(request.clientToken());
             if (existing != null) {
-                verifyCountRetry(existing,request.taskId(),request.recordDate(),request.amount());
-                sequences.verifyNumberRetry(existing,request.taskId(),request.recordDate(),request.amount(),request.problemNumber());
+                verifyCreateRetry(existing, request, signature);
                 return get(existing.getId());
             }
             if (continuations.streamId(record.getTaskId())!=null || counted(activities.get(record.getTaskId())) || sequences.state(record.getTaskId(),record.getRecordDate())!=null)
@@ -164,7 +150,7 @@ public class StudyRecordService {
         }
         String context = request.taskId() != null ? "task-" + request.taskId() : "subject-" + request.subjectId();
         timeDrafts.consume(context, request.timeRange(), request.durationMinutes());
-        events.publishEvent(new com.kaoyan.study.learning.dto.StudyTaskChanged(record.getTaskId()));
+        events.publishEvent(new StudyTaskChanged(record.getTaskId()));
         return get(record.getId());
     }
 
@@ -203,17 +189,16 @@ public class StudyRecordService {
         existing.setNote(request.note());
         applyTaskAndUnit(existing, request.taskId(), request.subjectId(), request.unitId(),
                 request.amount() != null);
-        if (continuations.streamId(request.taskId())!=null && continuedLearning.dayTasks(request.recordDate()).stream()
-                .noneMatch(t->t.id().equals(request.taskId())))
+        if (continuations.streamId(request.taskId())!=null && continuedLearning.dayTask(request.recordDate(),request.taskId()).isEmpty())
             throw new ConflictException("CONTINUATION_NOT_AVAILABLE","该内容尚未进入当天安排，不能将其他记录改挂到这里");
         sequences.bind(existing,request.sequenceItemId(),request.problemNumber(),original);
         if (studyRecordMapper.update(existing) == 0) {
             throw new ConflictException("STUDY_RECORD_STALE", "该记录已在其他设备上修改，请刷新后重试");
         }
         timeDrafts.consume("record-" + id, request.timeRange(), request.durationMinutes());
-        events.publishEvent(new com.kaoyan.study.learning.dto.StudyTaskChanged(original.getTaskId()));
+        events.publishEvent(new StudyTaskChanged(original.getTaskId()));
         if (!Objects.equals(original.getTaskId(),existing.getTaskId()))
-            events.publishEvent(new com.kaoyan.study.learning.dto.StudyTaskChanged(existing.getTaskId()));
+            events.publishEvent(new StudyTaskChanged(existing.getTaskId()));
         return get(id);
     }
 
@@ -233,219 +218,20 @@ public class StudyRecordService {
         if (studyRecordMapper.softDelete(id, version) == 0) {
             throw new ConflictException("STUDY_RECORD_STALE", "该记录已在其他设备上修改，请刷新后重试");
         }
-        events.publishEvent(new com.kaoyan.study.learning.dto.StudyTaskChanged(existing.getTaskId()));
+        events.publishEvent(new StudyTaskChanged(existing.getTaskId()));
     }
 
 
-    public List<DayLearningTaskView> dayTasks(LocalDate date) {
-        var plans = dailyPlanService.list(date).stream()
-                .filter(p -> p.source() != PlanSource.REVIEW)
-                .collect(Collectors.groupingBy(
-                    DailyPlanItemView::taskId, LinkedHashMap::new,
-                    Collectors.toList()));
-        var records = list(date, date, null, null);
-        var ordinary = plans.entrySet().stream().filter(entry -> {
-            var activity=activities.get(entry.getKey());
-            return activity==null || !"CONTINUED_STUDY".equals(activity.mode());
-        }).map(entry -> {
-            var items = entry.getValue();
-            var first = items.getFirst();
-            var taskRecords = records.stream().filter(x -> entry.getKey().equals(x.taskId())).toList();
-            var activity=activities.get(entry.getKey());
-            var planned = activity!=null ? null : items.stream().map(DailyPlanItemView::plannedAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            var completed = taskRecords.stream().map(StudyRecordView::amount).filter(Objects::nonNull)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            var fraction = counted(activity) && (completed.signum()>0 || taskRecords.stream().anyMatch(r->r.reviewAmount()!=null)) ? BigDecimal.ONE : activity!=null ? (studyRecordMapper.completedActivities(entry.getKey(),date)>0 ? BigDecimal.ONE:BigDecimal.ZERO) : planned.signum() == 0 ? BigDecimal.ONE
-                    : completed.divide(planned, 10, RoundingMode.HALF_UP).min(BigDecimal.ONE);
-            Integer estimate = items.stream().anyMatch(x -> x.estimatedMinutes() == null) ? null
-                    : items.stream().mapToInt(x -> x.estimatedMinutes()).sum();
-            var actualMinutes=taskRecords.stream().map(StudyRecordView::durationMinutes).filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
-            var remaining = fraction.compareTo(BigDecimal.ONE) >= 0 ? BigDecimal.ZERO
-                    : activity!=null && estimate!=null ? BigDecimal.valueOf(Math.max(0,estimate-actualMinutes))
-                    : estimate == null ? null : BigDecimal.valueOf(estimate).multiply(BigDecimal.ONE.subtract(fraction)).setScale(1, RoundingMode.HALF_UP);
-            // Includes plan AND record versions, catching quantity/time edits and delete/recreate races.
-            String revision = taskService.get(entry.getKey()).getVersion()+":"+(activity==null ? "":activity.mode())+":"+items.stream().sorted(Comparator.comparing(x -> x.id()))
-                    .map(x -> "p" + x.id() + ":" + x.version()).collect(Collectors.joining(","))
-                    + ";" + taskRecords.stream().sorted(Comparator.comparing(StudyRecordView::id))
-                    .map(x -> "r" + x.id() + ":" + x.version()).collect(Collectors.joining(","));
-            var sequence=sequences.state(entry.getKey(),date);
-            if (sequence!=null) revision += ";sequence:"+sequence.revision();
-            if (activity!=null && ("CHECK_ONLY".equals(activity.mode()) || counted(activity)))
-                revision += ";confirmation:"+studyRecordMapper.confirmationHistory(entry.getKey(),date);
-            // Fixed-size digest keeps the revision bounded even with many sessions.
-            try {
-                revision = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(revision.getBytes(StandardCharsets.UTF_8)));
-            } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
-            return new DayLearningTaskView(entry.getKey(), first.subjectId(),
-                    first.taskTitle(), planned, completed, fraction.movePointRight(2), estimate, remaining, revision, sequence,activity,first.unitName());
-        }).toList();
-        var practice=sequencePlans.dailyPractice(date).stream().map(task -> {
-            var state=sequences.state(task.taskId(),date);
-            var completed=records.stream().filter(r->task.taskId().equals(r.taskId())).map(StudyRecordView::amount)
-                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add);
-            return new DayLearningTaskView(task.taskId(),task.subjectId(),task.title(),null,completed,
-                    completed.signum()>0 ? BigDecimal.valueOf(100):BigDecimal.ZERO,null,null,
-                    com.kaoyan.study.plan.service.PlanImportService.digest(task.version()+":"+date+":"+state.revision()),
-                    state,null,task.unitName());
-        });
-        return Stream.concat(Stream.concat(ordinary.stream(),continuedLearning.dayTasks(date).stream()),practice).toList();
-    }
-
-    /** Task lock serializes all confirmations and cancellations for this shared task. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public DayLearningTaskView confirmDay(DayConfirmationRequest request) {
-        taskService.requireExistingForUpdate(request.taskId());
-        var activity=activities.get(request.taskId());
-        if (activity==null || !"CHECK_ONLY".equals(activity.mode()))
-            throw new BusinessException("CONFIRMATION_TASK","此入口仅用于完成确认型安排");
-        var snapshot=dayTasks(request.date()).stream().filter(t->t.id().equals(request.taskId()))
-                .findFirst().orElseThrow(()->new NotFoundException("当天安排不存在"));
-        boolean completed=snapshot.completionPercent().intValue()==100;
-        // A repeated desired state is a no-op; a stale request must never reverse a later change.
-        if (completed==request.completed()) return snapshot;
-        if (!snapshot.revision().equals(request.revision()))
-            throw new ConflictException("DAY_PROGRESS_STALE","当天安排或完成状态已变化，请刷新后重试");
-        var retry=studyRecordMapper.findByClientToken(request.clientToken());
-        if (retry!=null) throw new ConflictException("TOKEN_REUSED","该提交已处理，请刷新当前状态");
-        if (request.completed()) {
-            createEntry(new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),null,null,
-                    null,null,request.clientToken()),true);
-        } else {
-            for (var record:list(request.date(),request.date(),request.taskId(),null))
-                if (studyRecordMapper.softDelete(record.id(),record.version())!=1)
-                    throw new ConflictException("DAY_PROGRESS_STALE","完成记录已变化，请刷新后重试");
-        }
-        return dayTasks(request.date()).stream().filter(t->t.id().equals(request.taskId())).findFirst().orElseThrow();
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public StudyRecordView recordDayProgress(DayProgressRequest request) {
-        if (!request.isProgressSpecified())
-            throw new BusinessException("PROGRESS_INPUT","请填写完成比例或已学完页码，二选一");
-        if (request.completedPage()!=null && (request.actualAmount()!=null || request.problemNumber()!=null))
-            throw new BusinessException("PAGE_PROGRESS_INPUT","页码进度不能同时填写数量或题号");
-        taskService.requireExistingForUpdate(request.taskId());
-        var retry = studyRecordMapper.findByClientToken(request.clientToken());
-        if (retry != null) {
-            if (!request.taskId().equals(retry.getTaskId()) || !request.date().equals(retry.getRecordDate()))
-                throw new ConflictException("TOKEN_REUSED", "提交令牌已被其他记录使用");
-            if (!Objects.equals(request.durationMinutes(), retry.getDurationMinutes()))
-                throw new ConflictException("TOKEN_REUSED", "提交令牌已被不同用时的记录使用，请刷新后重试");
-            if (request.completedPage()!=null || TextbookPageProgress.hasPageNote(retry.getNote())) {
-                var definition=continuations.all().stream().filter(d->d.taskId().equals(request.taskId())).findFirst().orElse(null);
-                var range=definition==null ? null : TextbookPageProgress.range(definition.streamTitle(),definition.description());
-                if (request.completedPage()==null || range==null
-                        || !Objects.equals(range.note(request.completedPage(),request.note()),retry.getNote()))
-                    throw new ConflictException("TOKEN_REUSED","提交令牌已被不同页码的记录使用，请刷新后重试");
-                return get(retry.getId());
-            }
-            verifyCountRetry(retry,request.taskId(),request.date(),request.actualAmount());
-            sequences.verifyNumberRetry(retry,request.taskId(),request.date(),request.completionPercent().compareTo(BigDecimal.valueOf(100))==0 ? BigDecimal.ONE:null,request.problemNumber());
-            return get(retry.getId());
-        }
-        timeDrafts.consume("task-" + request.taskId(), request.timeRange(), request.durationMinutes());
-        continuations.lockForTasks(request.taskId());
-        var snapshot = dayTasks(request.date()).stream().filter(x -> x.id().equals(request.taskId()))
-                .findFirst().orElseThrow(() -> new NotFoundException("当天学习安排不存在"));
-        if (!snapshot.revision().equals(request.revision()))
-            throw new ConflictException("DAY_PROGRESS_STALE", "当天计划或学习记录已变化，请刷新后重试");
-        if (request.completedPage()!=null && (snapshot.continuation()==null || snapshot.continuation().pageRange()==null))
-            throw new BusinessException("PAGE_PROGRESS_UNAVAILABLE","此任务没有可按页记录的连续教材阅读范围，请使用原进度入口");
-        if (snapshot.continuation()!=null) {
-            if (request.actualAmount()!=null)
-                throw new BusinessException("CONTINUATION_QUANTITY","学习接续只填写完成百分比，不虚构讲数或题数");
-            BigDecimal target=request.completedPage()==null ? request.completionPercent()
-                    : snapshot.continuation().pageRange().percent(request.completedPage());
-            String note=request.completedPage()==null ? request.note() : snapshot.continuation().pageRange().note(request.completedPage(),request.note());
-            BigDecimal delta=target.subtract(snapshot.completionPercent());
-            if (delta.signum()<0) throw new BusinessException("PROGRESS_DECREASE","累计完成比例不能降低；请修改或删除原学习记录");
-            if (continuedLearning.total(request.taskId()).add(delta).compareTo(BigDecimal.valueOf(100))>0)
-                throw new BusinessException("CONTINUATION_FUTURE_PROGRESS","该内容已有后续日期进度，请先修改或删除后续记录再补记");
-            if (delta.signum()==0 && (request.durationMinutes()==null || request.durationMinutes()==0))
-                throw new BusinessException("EMPTY_PROGRESS","请增加完成比例");
-            return createEntry(new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),null,
-                    request.durationMinutes(),null,note,request.clientToken()),false,delta.signum()>0 ? delta:null);
-        }
-        if (snapshot.activity()!=null) {
-            if ("CHECK_ONLY".equals(snapshot.activity().mode()))
-                throw new BusinessException("CONFIRMATION_ENTRY","此安排只需勾选完成，不填写数量或用时");
-            if (request.completionPercent().signum()!=0 && request.completionPercent().compareTo(BigDecimal.valueOf(100))!=0)
-                throw new BusinessException("ACTIVITY_COMPLETION","时间型安排请选择继续记录或结束本次安排；不填写虚构百分比");
-            if (!counted(snapshot.activity()) && snapshot.completionPercent().intValue()==100)
-                throw new ConflictException("ACTIVITY_ALREADY_COMPLETED","本次安排已结束，请在学习记录中补记或修改");
-            return createEntry(new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),request.actualAmount(),request.durationMinutes(),
-                    null,request.note(),request.clientToken()),request.completionPercent().compareTo(BigDecimal.valueOf(100))==0);
-        }
-        if (request.actualAmount()!=null) throw new BusinessException("QUANTITY_PROGRESS","数量型任务请使用原有完成比例或学习记录入口");
-        if (snapshot.sequence()!=null && request.completionPercent().signum()!=0 && request.completionPercent().compareTo(BigDecimal.valueOf(100))!=0)
-            throw new BusinessException("SEQUENCE_WHOLE_ITEM","接续任务只在整题完成后推进；尝试请选择未完成");
-        if (snapshot.sequence()!=null && "SELECT_BY_NUMBER".equals(snapshot.sequence().mode()))
-            return createEntry(new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),
-                    request.completionPercent().compareTo(BigDecimal.valueOf(100))==0 ? BigDecimal.ONE:null,request.durationMinutes(),null,null,
-                    request.clientToken(),null,request.problemNumber()),false);
-        var target = snapshot.plannedAmount().multiply(request.completionPercent())
-                .movePointLeft(2).setScale(6, RoundingMode.HALF_UP);
-        var delta = target.subtract(snapshot.completedAmount());
-        if (delta.signum() < 0)
-            throw new BusinessException("PROGRESS_DECREASE", "累计完成比例不能降低；请在学习记录中修改或删除原记录");
-        if (delta.signum() == 0 && snapshot.sequence()==null && (request.durationMinutes()==null || request.durationMinutes() == 0))
-            throw new BusinessException("EMPTY_PROGRESS", "请增加完成比例");
-        return create(new StudyRecordCreateRequest(request.taskId(), null, null, request.date(),
-                delta.signum() == 0 ? null : delta, request.durationMinutes(), null, null, request.clientToken(),
-                snapshot.sequence()==null || snapshot.sequence().dayItem()==null ? null : snapshot.sequence().dayItem().id(),request.problemNumber()));
-    }
-
-    /** The task lock serializes batches, single records, edits and deletes. All inserts roll back together. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public List<StudyRecordView> recordCompletedProblems(CompletedProblemNumbersRequest request) {
-        var numbers=request.problemNumbers();
-        if (numbers==null || numbers.isEmpty() || numbers.size()>200
-                || numbers.stream().anyMatch(n->n==null || n<1)
-                || numbers.stream().distinct().count()!=numbers.size())
-            throw new BusinessException("PROBLEM_NUMBERS_INVALID","请填写不重复的正整数题号，每次最多提交200题");
-        if (request.clientToken()==null || request.clientToken().isBlank() || request.clientToken().length()>64)
-            throw new BusinessException("TOKEN_REQUIRED","请刷新后重新提交");
-        taskService.requireExistingForUpdate(request.taskId());
-        var state=sequences.state(request.taskId(),request.date());
-        if (state==null || !"SELECT_BY_NUMBER".equals(state.mode()))
-            throw new BusinessException("PROBLEM_NUMBER_MODE","此入口仅用于自行填写题号的任务");
-        var entries=java.util.stream.IntStream.range(0,numbers.size()).mapToObj(index ->
-                new StudyRecordCreateRequest(request.taskId(),null,null,request.date(),BigDecimal.ONE,
-                        null,null,null,problemBatchToken(request.clientToken(),index),null,numbers.get(index))).toList();
-        var existing=entries.stream().map(e->studyRecordMapper.findByClientTokenIncludingDeleted(e.clientToken())).toList();
-        if (existing.stream().anyMatch(Objects::nonNull)) {
-            // Atomic batches have contiguous tokens. Checking the next token rejects shortened retries;
-            // requiring every requested token rejects extended retries. Payload checks reject reordered/edited retries.
-            if (existing.stream().anyMatch(Objects::isNull)
-                    || studyRecordMapper.findByClientTokenIncludingDeleted(problemBatchToken(request.clientToken(),numbers.size()))!=null)
-                throw new ConflictException("TOKEN_REUSED","该提交令牌已被不同题号列表使用，请刷新后重试");
-            for (int i=0;i<entries.size();i++) verifyCreateRetry(existing.get(i),entries.get(i));
-            return existing.stream().map(r->get(r.getId())).toList();
-        }
-        var snapshot=dayTasks(request.date()).stream().filter(t->t.id().equals(request.taskId()))
-                .findFirst().orElseThrow(()->new NotFoundException("当天学习安排不存在"));
-        if (!snapshot.revision().equals(request.revision()))
-            throw new ConflictException("DAY_PROGRESS_STALE","当天计划或学习记录已变化，请刷新后重试");
-        return entries.stream().map(e->createEntry(e,false)).toList();
-    }
-
-    private String problemBatchToken(String token,int index) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(("problem-batch:"+token+":"+index).getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
-    }
-
-    private void requireActiveRetry(StudyRecord existing) {
+    static void requireActiveRetry(StudyRecord existing) {
         if (existing.getDeletedAt() != null)
             throw new ConflictException("TOKEN_REUSED", "该提交已撤销，请刷新后重新提交");
     }
 
     /** Compare effective task ownership: omitted subject/unit inherit the task, decimals ignore scale. */
-    private void verifyCreateRetry(StudyRecord existing, StudyRecordCreateRequest request) {
+    void verifyCreateRetry(StudyRecord existing, StudyRecordCreateRequest request, String signature) {
         requireActiveRetry(existing);
+        if (existing.getSubmissionSignature() != null && !signature.equals(existing.getSubmissionSignature()))
+            throw new ConflictException("TOKEN_REUSED", "提交令牌已被不同内容使用，请刷新后重试");
         verifyCountRetry(existing, request.taskId(), request.recordDate(), request.amount());
         sequences.verifyNumberRetry(existing, request.taskId(), request.recordDate(), request.amount(), request.problemNumber());
         var savedAmount = existing.getReviewAmount() != null ? existing.getReviewAmount() : existing.getAmount();
@@ -463,7 +249,7 @@ public class StudyRecordService {
             throw new ConflictException("TOKEN_REUSED", "提交令牌已被不同内容使用，请刷新后重试");
     }
 
-    private void verifyCountRetry(StudyRecord existing,Long taskId,LocalDate date,BigDecimal amount) {
+    void verifyCountRetry(StudyRecord existing,Long taskId,LocalDate date,BigDecimal amount) {
         if (!counted(activities.get(existing.getTaskId())) && !counted(activities.get(taskId))) return;
         var saved=existing.getReviewAmount()!=null ? existing.getReviewAmount():existing.getAmount();
         if (!Objects.equals(taskId,existing.getTaskId()) || !date.equals(existing.getRecordDate())

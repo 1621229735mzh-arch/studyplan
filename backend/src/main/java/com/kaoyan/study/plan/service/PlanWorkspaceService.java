@@ -1,5 +1,6 @@
 package com.kaoyan.study.plan.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.plan.dto.*;
@@ -51,7 +52,7 @@ public class PlanWorkspaceService {
     @Transactional
     public List<DailyPlanItemView> quickAdd(LocalDate date, QuickDayRequest r) {
         mapper.lock();
-        String hash=PlanImportService.digest(date+":"+r);
+        String hash=TextDigest.sha256(date+":"+r);
         String saved=mapper.quickHash(r.clientToken());
         if (saved!=null) {
             if (!saved.equals(hash)) throw new ConflictException("SUBMISSION_CHANGED","本次提交内容已变化，请重新提交");

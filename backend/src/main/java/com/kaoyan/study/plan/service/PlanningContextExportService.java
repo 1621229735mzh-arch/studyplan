@@ -1,5 +1,6 @@
 package com.kaoyan.study.plan.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.learning.dto.StudyRecordView;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.memo.dto.MemoResponse;
@@ -21,8 +22,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
 
@@ -99,7 +98,7 @@ public class PlanningContextExportService {
                 "此文件仅供站外讨论，不是计划导入文件，也不能直接更新原安排；后续调整须引用稳定ID并重新校验版本。",
                 "dataVersion为导出内容SHA-256指纹，不是可提交的更新凭证；不含账号、会话或密钥。");
         // Exclude wall-clock time: unchanged facts on the same study day yield the same fingerprint.
-        var version=digest(json.writeValueAsString(List.of(today,from,rules,facts,feedback)));
+        var version=TextDigest.sha256(json.writeValueAsString(List.of(today,from,rules,facts,feedback)));
         var snapshot=new Snapshot(1,"408doing.planning-context",exportedAt,version,today,from,today,rules,facts,feedback);
         return new PlanningContextExport(snapshot,PlanningContextMarkdown.render(snapshot));
     }
@@ -131,8 +130,4 @@ public class PlanningContextExportService {
     private static boolean inRange(LocalDate date,LocalDate from,LocalDate to) { return !date.isBefore(from) && !date.isAfter(to); }
     private static BigDecimal sum(List<BigDecimal> values) { return values.stream().filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add); }
     private static BigDecimal knownSum(List<BigDecimal> values) { return !values.isEmpty() && values.stream().allMatch(Objects::isNull) ? null:sum(values); }
-    private static String digest(String value) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
-        catch(java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
-    }
 }

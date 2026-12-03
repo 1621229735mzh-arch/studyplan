@@ -62,6 +62,27 @@ class CatalogIntegrationTest {
         return records.create(new StudyRecordCreateRequest(task,task==null?subjectId:null,task==null?unitId:null,day,new BigDecimal(amount),minutes,"学习内容",null,UUID.randomUUID().toString()));
     }
 
+    @Test void academicSubjectsReportInTheirOwnDirectionBeforeAndAfterCatalogImport() {
+        var academic=subjects.create(new SubjectRequest("计算机网络","期末课程",null,0,true)).getId();
+        var exam=subjects.create(new SubjectRequest("计网考研-"+courseKey,"考研",null,0,true)).getId();
+        for (var id : List.of(academic,exam)) {
+            records.create(new StudyRecordCreateRequest(null,id,unitId,date,BigDecimal.ONE,25,"网络例题",null,UUID.randomUUID().toString()));
+        }
+        var initial=catalog.library();
+        assertThat(initial.courses()).noneMatch(c->c.subjectId().equals(academic));
+        assertThat(initial.cumulative()).filteredOn(q->q.subjectId().equals(academic)).singleElement()
+                .satisfies(q->assertThat(q.direction()).isEqualTo("ACADEMIC"));
+        assertThat(initial.cumulative()).filteredOn(q->q.subjectId().equals(exam)).singleElement()
+                .satisfies(q->assertThat(q.direction()).isEqualTo("CS408"));
+
+        var academicCourse=new CourseInput(courseKey,"ACADEMIC","计算机网络","期末计网",academic,unitId,List.of(leaf("errors","1",List.of())));
+        var saved=apply(new Document(1,List.of(academicCourse)));
+        assertThat(saved.courses()).filteredOn(c->c.key().equals(courseKey)).singleElement()
+                .satisfies(c->assertThat(c.direction()).isEqualTo("ACADEMIC"));
+        assertThat(saved.cumulative()).filteredOn(q->q.subjectId().equals(academic)).singleElement()
+                .satisfies(q->assertThat(q.amount()).isEqualByComparingTo(BigDecimal.ONE));
+    }
+
     @Test void reviewProgressFollowsExactBranchLinksWithoutDuplicatingSharedSubjects() {
         var second=tasks.create(new TaskCreateRequest(subjectId,null,"线代内容",unitId,new BigDecimal("20"))).getId();
         var unlinked=tasks.create(new TaskCreateRequest(subjectId,null,"待归类内容",unitId,new BigDecimal("20"))).getId();

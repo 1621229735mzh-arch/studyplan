@@ -4,17 +4,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElButton, ElCheckbox, ElSelect } from 'element-plus'
 import PlanView from '@/features/plan/views/PlanView.vue'
 import ImportDialog from '@/features/plan/components/PlanImportDialog.vue'
-import { addDays, monthDates, weekDates, weekStart, moveMonth } from '@/features/plan/workspace'
+import { addDays, monthDates, weekDates, weekStart, moveMonth } from '@/composables/calendar'
 import { HttpApiError } from '@/api/http'
 import { listPlanTasks, listStageGoals } from '@/features/plan/api'
 
-const mocks = vi.hoisted(() => ({ workspace: vi.fn(), days: vi.fn(), reorder: vi.fn(), preview: vi.fn(), confirm: vi.fn(), online: true }))
+const mocks = vi.hoisted(() => ({ workspace: vi.fn(), days: vi.fn(), reorder: vi.fn(), preview: vi.fn(), confirm: vi.fn(), catalogLoad: vi.fn(), save: vi.fn(), online: true }))
 vi.mock('@/features/plan/api/workspace', () => ({ getWorkspace: mocks.workspace, reorderDay: mocks.reorder, previewImport: mocks.preview, confirmImport: mocks.confirm, quickAddDay: vi.fn() }))
 vi.mock('@/features/plan/api', () => ({ getDayPlan: mocks.days, listPlanTasks: vi.fn().mockResolvedValue([]), listStageGoals: vi.fn().mockResolvedValue([]), removeDayPlanItem: vi.fn(), adjustDayPlanItem: vi.fn() }))
 vi.mock('@/composables/useOnlineStatus', () => ({ useOnlineStatus: () => ({ online: computed(() => mocks.online) }) }))
-vi.mock('@/stores/catalog', () => ({ useCatalogStore: () => ({ load: vi.fn(), error: null, loading: false, subjects: [{ id: 1, name: '数学', enabled: true }], enabledSubjects: [{ id: 1, name: '数学' }], enabledUnits: [{ id: 1, name: '讲' }], subjectNameOf: () => '数学', unitNameOf: () => '讲' }) }))
+vi.mock('@/stores/catalog', () => ({ useCatalogStore: () => ({ load: mocks.catalogLoad, error: null, loading: false, subjects: [{ id: 1, name: '数学', enabled: true }], enabledSubjects: [{ id: 1, name: '数学' }], enabledUnits: [{ id: 1, name: '讲' }], subjectNameOf: () => '数学', unitNameOf: () => '讲' }) }))
 vi.mock('@/stores/session', () => ({ useSessionStore: () => ({ username: 'test' }) }))
-vi.mock('@/offline/useOfflineSnapshot', () => ({ useOfflineSnapshotStore: () => ({ load: vi.fn(), save: vi.fn(), week: { weekStartDate: '2026-10-05', schedule: { syncedAt: '2026-10-08T00:00:00Z', subjects: [{ id: 1, name: '数学' }], entries: [{ date: '2026-10-08', taskId: 1, subjectId: 1, taskTitle: '离线日安排', unitName: '讲', plannedAmount: 2 }] } } }) }))
+vi.mock('@/offline/useOfflineSnapshot', () => ({ useOfflineSnapshotStore: () => ({ load: vi.fn(), save: mocks.save, week: { weekStartDate: '2026-10-05', schedule: { syncedAt: '2026-10-08T00:00:00Z', subjects: [{ id: 1, name: '数学' }], entries: [{ date: '2026-10-08', taskId: 1, subjectId: 1, taskTitle: '离线日安排', unitName: '讲', plannedAmount: 2 }] } } }) }))
 vi.mock('@/features/plan/components/TaskPanel.vue', () => ({ default: { template: '<div>任务库内容</div>' } }))
 vi.mock('@/features/plan/components/StageGoalPanel.vue', () => ({ default: { template: '<div>目标内容</div>' } }))
 const wrappers: ReturnType<typeof mount>[] = []
@@ -27,6 +27,30 @@ beforeEach(() => { vi.clearAllMocks(); vi.mocked(listPlanTasks).mockResolvedValu
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); document.body.innerHTML = ''; vi.useRealTimers() })
 
 describe('计划时间视图', () => {
+  it('目录尚未返回时开始读取整体计划，打开编辑器才读取任务库', async () => {
+    let ready!: () => void
+    mocks.catalogLoad.mockReturnValueOnce(new Promise<void>(resolve => { ready = resolve }))
+    const w = await render(PlanView)
+    expect(mocks.workspace).toHaveBeenCalledOnce()
+    expect(listPlanTasks).not.toHaveBeenCalled()
+    expect(w.text()).toContain('已学 2 讲')
+    ready()
+    await flushPromises()
+    await button(w, '＋ 添加安排').trigger('click')
+    await flushPromises()
+    expect(listPlanTasks).toHaveBeenCalledOnce()
+  })
+  it('月历只读取可见日期，跨周翻页不以其他周覆盖本周快照', async () => {
+    const w = await render(PlanView)
+    await w.findAll('nav button')[1].trigger('click'); await flushPromises()
+    expect(mocks.workspace).toHaveBeenLastCalledWith(undefined, { startDate: '2026-09-28', endDate: '2026-11-01' })
+    await w.findAll('nav button')[2].trigger('click'); await flushPromises()
+    expect(mocks.workspace).toHaveBeenLastCalledWith(undefined, { startDate: '2026-10-05', endDate: '2026-10-11' })
+    await w.get('[aria-label="下一个时间段"]').trigger('click'); await flushPromises()
+    expect(mocks.workspace).toHaveBeenLastCalledWith(undefined, { startDate: '2026-10-12', endDate: '2026-10-18' })
+    expect(mocks.save.mock.calls.every(([input]) => input.week.weekStartDate === '2026-10-05')).toBe(true)
+    expect(mocks.save).toHaveBeenCalled()
+  })
   it('日周月用真实资料名区分同名数学内容，普通任务不猜测归属', async () => {
     const titles = ['线性代数 · 基础30讲', '高等数学 · 1000题基础篇', '概率论 · 基础30讲']
     const rows = titles.map((bookTitle, index) => ({ date: '2026-10-08', taskId: index + 1, taskTitle: '零基础 · 题4—8', subjectId: 1, unitName: '题', plannedAmount: null, activityMode: 'CONTINUED_STUDY', bookTitle }))
@@ -45,7 +69,7 @@ describe('计划时间视图', () => {
   })
   it('默认整体时间轴，显示后端按单位返回的进度', async () => { const w = await render(PlanView); expect(w.get('nav button[aria-current="page"]').text()).toBe('整体'); expect(w.text()).toContain('2026 年 10 月'); expect(w.text()).toContain('已学 2 讲'); expect(w.text()).not.toContain('AI 生成'); expect(w.find('.calendar-grid').exists()).toBe(false) })
   it('从月份进入月历，再点击日期进入日安排', async () => { const w = await render(PlanView); await button(w, '查看月计划 ↗').trigger('click'); await flushPromises(); expect(w.findAll('.calendar-cell')).toHaveLength(35); await w.get('[aria-label="查看 2026-10-12 日计划"]').trigger('click'); await flushPromises(); expect(mocks.days).toHaveBeenLastCalledWith('2026-10-12'); expect(w.text()).toContain('这一天还没有学习安排') })
-  it('周视图展示同一套日安排，科目过滤交给后端', async () => { const w = await render(PlanView); await w.findAll('nav button')[2].trigger('click'); await flushPromises(); expect(w.findAll('.calendar-cell')).toHaveLength(7); w.findComponent(ElSelect).vm.$emit('update:modelValue', 1); await flushPromises(); expect(mocks.workspace).toHaveBeenLastCalledWith(1) })
+  it('周视图展示同一套日安排，科目过滤交给后端', async () => { const w = await render(PlanView); await w.findAll('nav button')[2].trigger('click'); await flushPromises(); expect(w.findAll('.calendar-cell')).toHaveLength(7); w.findComponent(ElSelect).vm.$emit('update:modelValue', 1); await flushPromises(); expect(mocks.workspace).toHaveBeenLastCalledWith(1, { startDate: '2026-10-05', endDate: '2026-10-11' }) })
   it('离线禁止新增与导入，保留明确的联网提示', async () => { mocks.online = false; const w = await render(PlanView); expect(button(w, '＋ 添加安排').attributes('disabled')).toBeDefined(); expect(button(w, '导入外部方案').attributes('disabled')).toBeDefined(); expect(mocks.workspace).not.toHaveBeenCalled(); expect(w.text()).toContain('当前离线') })
   it('离线本周只读展示已同步的日安排与同步时间', async () => { mocks.online = false; const w = await render(PlanView); await button(w, '查看本周').trigger('click'); await flushPromises(); expect(w.text()).toContain('离线日安排'); expect(w.text()).toContain('同步于'); expect(mocks.workspace).not.toHaveBeenCalled() })
   it('排序提交完整条目及其版本', async () => {

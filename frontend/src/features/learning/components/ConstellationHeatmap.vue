@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { addDays, todayIso, weekStartOf } from '@/composables/useFormat'
+import NumberTicker from '@/components/NumberTicker.vue'
+import { addDays, todayIso } from '@/composables/useFormat'
 import type { ArchiveMonth } from '../types'
 
 interface DaySignal {
@@ -8,9 +9,14 @@ interface DaySignal {
   study: number
   review: number
   total: number
-  level: 0 | 1 | 2 | 3
+  level: 0 | 1 | 2 | 3 | 4
   isToday: boolean
-  isFuture: boolean
+}
+
+interface MonthBlock {
+  key: string
+  label: string
+  columns: Array<Array<DaySignal | null>>
 }
 
 const props = defineProps<{ months: ArchiveMonth[] }>()
@@ -34,36 +40,93 @@ const dayMap = computed(() => {
   return map
 })
 
-const weeks = computed<DaySignal[][]>(() => {
+function weekdayIndex(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  // 0 = 周日 .. 6 = 周六（与 LeetCode 热力图一致的 7 行排布）
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+function levelOf(total: number): 0 | 1 | 2 | 3 | 4 {
+  if (total <= 0) return 0
+  if (total === 1) return 1
+  if (total === 2) return 2
+  if (total <= 4) return 3
+  return 4
+}
+
+const rollingDays = computed<DaySignal[]>(() => {
   const today = todayIso()
-  const currentWeekStart = weekStartOf(today)
-  const firstWeekStart = addDays(currentWeekStart, -11 * 7)
-  const grid: DaySignal[][] = []
-  for (let w = 0; w < 12; w++) {
-    const col: DaySignal[] = []
-    for (let d = 0; d < 7; d++) {
-      const date = addDays(firstWeekStart, w * 7 + d)
-      const hit = dayMap.value.get(date)
-      const study = hit?.study ?? 0
-      const review = hit?.review ?? 0
-      const total = study + review
-      const level: 0 | 1 | 2 | 3 = total === 0 ? 0 : total === 1 ? 1 : total <= 3 ? 2 : 3
-      col.push({ date, study, review, total, level, isToday: date === today, isFuture: date > today })
-    }
-    grid.push(col)
+  const start = addDays(today, -364)
+  const list: DaySignal[] = []
+  for (let i = 0; i < 365; i++) {
+    const date = addDays(start, i)
+    const hit = dayMap.value.get(date)
+    const study = hit?.study ?? 0
+    const review = hit?.review ?? 0
+    const total = study + review
+    list.push({ date, study, review, total, level: levelOf(total), isToday: date === today })
   }
-  return grid
+  return list
 })
 
-const litDays = computed(() => weeks.value.flat().filter((cell) => cell.total > 0).length)
+const monthBlocks = computed<MonthBlock[]>(() => {
+  const grouped = new Map<string, DaySignal[]>()
+  for (const day of rollingDays.value) {
+    const key = day.date.slice(0, 7)
+    const bucket = grouped.get(key)
+    if (bucket) bucket.push(day)
+    else grouped.set(key, [day])
+  }
+
+  const blocks: MonthBlock[] = []
+  for (const [key, days] of grouped) {
+    const monthNum = Number(key.slice(5, 7))
+    const columns: Array<Array<DaySignal | null>> = []
+    let col: Array<DaySignal | null> = Array(7).fill(null)
+
+    for (const day of days) {
+      const row = weekdayIndex(day.date)
+      if (row === 0 && col.some((item) => item !== null)) {
+        columns.push(col)
+        col = Array(7).fill(null)
+      }
+      col[row] = day
+    }
+    if (col.some((item) => item !== null)) {
+      columns.push(col)
+    }
+
+    blocks.push({
+      key,
+      label: days.length >= 7 ? `${monthNum}月` : '',
+      columns
+    })
+  }
+  return blocks
+})
+
+const litDays = computed(() => rollingDays.value.filter((d) => d.total > 0).length)
+
+const maxStreak = computed(() => {
+  let best = 0
+  let cur = 0
+  for (const d of rollingDays.value) {
+    if (d.total > 0) {
+      cur++
+      if (cur > best) best = cur
+    } else {
+      cur = 0
+    }
+  }
+  return best
+})
 
 const focusedCell = computed<DaySignal | null>(() => {
-  const all = weeks.value.flat()
   if (activeDate.value) {
-    return all.find((c) => c.date === activeDate.value) ?? null
+    return rollingDays.value.find((c) => c.date === activeDate.value) ?? null
   }
-  for (let i = all.length - 1; i >= 0; i--) {
-    if (all[i].total > 0) return all[i]
+  for (let i = rollingDays.value.length - 1; i >= 0; i--) {
+    if (rollingDays.value[i].total > 0) return rollingDays.value[i]
   }
   return null
 })
@@ -82,54 +145,54 @@ function cellLabel(cell: DaySignal): string {
     <summary class="constellation-head">
       <div class="constellation-title">
         <span class="constellation-eyebrow">CONSTELLATION LOG</span>
-        <h3>近 12 周星灯足迹</h3>
+        <h3>近一年星灯足迹</h3>
       </div>
       <div class="constellation-summary">
-        <span class="constellation-count"><strong>{{ litDays }}</strong> 天点亮</span>
+        <span class="constellation-stat">累计学习天数：<strong><NumberTicker :value="litDays" /></strong></span>
+        <span class="constellation-stat">最长连续：<strong><NumberTicker :value="maxStreak" /></strong></span>
         <span class="constellation-legend" aria-hidden="true">
-          <small>静</small>
+          <small>少</small>
           <i class="lamp lamp--0" />
           <i class="lamp lamp--1" />
           <i class="lamp lamp--2" />
           <i class="lamp lamp--3" />
-          <small>明</small>
+          <i class="lamp lamp--4" />
+          <small>多</small>
         </span>
       </div>
     </summary>
     <div class="constellation-body">
-      <div class="constellation-grid" role="grid" aria-label="近十二周学习与复习足迹">
-        <div class="constellation-weekdays" aria-hidden="true">
-          <span>一</span>
-          <span />
-          <span>三</span>
-          <span />
-          <span>五</span>
-          <span />
-          <span>日</span>
-        </div>
-        <div class="constellation-columns">
-          <div v-for="(week, wi) in weeks" :key="wi" class="constellation-week">
-            <button
-              v-for="cell in week"
-              :key="cell.date"
-              type="button"
-              class="lamp"
-              :class="[
-                `lamp--${cell.level}`,
-                { 'lamp--today': cell.isToday, 'lamp--future': cell.isFuture, 'lamp--selected': activeDate === cell.date }
-              ]"
-              :title="cellLabel(cell)"
-              :aria-label="cellLabel(cell)"
-              @mouseenter="activeDate = cell.date"
-              @focus="activeDate = cell.date"
-              @click="activeDate = cell.date"
-            />
+      <div class="constellation-grid" role="grid" aria-label="近一年学习与复习足迹">
+        <div class="constellation-months">
+          <div v-for="month in monthBlocks" :key="month.key" class="constellation-month">
+            <div class="constellation-month-cols">
+              <div v-for="(col, ci) in month.columns" :key="`${month.key}-${ci}`" class="constellation-week">
+                <template v-for="(cell, ri) in col" :key="`${month.key}-${ci}-${ri}`">
+                  <button
+                    v-if="cell"
+                    type="button"
+                    class="lamp"
+                    :class="[
+                      `lamp--${cell.level}`,
+                      { 'lamp--today': cell.isToday, 'lamp--selected': activeDate === cell.date }
+                    ]"
+                    :title="cellLabel(cell)"
+                    :aria-label="cellLabel(cell)"
+                    @mouseenter="activeDate = cell.date"
+                    @focus="activeDate = cell.date"
+                    @click="activeDate = cell.date"
+                  />
+                  <span v-else class="lamp-spacer" aria-hidden="true" />
+                </template>
+              </div>
+            </div>
+            <span class="constellation-month-label">{{ month.label }}</span>
           </div>
         </div>
       </div>
       <p class="constellation-caption">
         <span v-if="focusedCell">{{ cellLabel(focusedCell) }}</span>
-        <span v-else>近 12 周内暂无点亮的星灯</span>
+        <span v-else>近一年内暂无点亮的星灯</span>
       </p>
     </div>
   </details>
@@ -155,8 +218,8 @@ function cellLabel(cell: DaySignal): string {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 16px;
-  padding: 14px 20px;
+  gap: 8px 16px;
+  padding: 13px 18px;
   cursor: pointer;
   list-style: none;
 }
@@ -192,39 +255,37 @@ function cellLabel(cell: DaySignal): string {
 .constellation-summary {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
 }
 
-.constellation-count {
+.constellation-stat {
   font-size: 12px;
   color: var(--kaoyan-text-secondary);
 }
 
-.constellation-count strong {
+.constellation-stat strong {
   font-family: var(--kaoyan-roman-font);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--kaoyan-gold-bright);
-  margin-right: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
 .constellation-legend {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   color: var(--kaoyan-text-muted);
   font-size: 11px;
 }
 
 .constellation-body {
-  padding: 0 20px 16px;
+  padding: 0 18px 14px;
 }
 
 .constellation-grid {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: 12px 14px;
+  padding: 12px 12px 10px;
   border: 1px solid rgba(148, 126, 92, 0.22);
   border-radius: 4px;
   background: var(--kaoyan-sunken-bg);
@@ -232,83 +293,100 @@ function cellLabel(cell: DaySignal): string {
   overflow-x: auto;
 }
 
-.constellation-weekdays {
-  display: grid;
-  grid-template-rows: repeat(7, 13px);
+.constellation-months {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 5px;
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--kaoyan-text-muted);
-  padding-right: 4px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.constellation-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.constellation-columns {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(13px, 1fr));
-  gap: 5px;
-  flex: 1;
-  min-width: 220px;
+.constellation-month-cols {
+  display: flex;
+  gap: 2px;
 }
 
 .constellation-week {
   display: grid;
-  grid-template-rows: repeat(7, 13px);
-  gap: 5px;
+  grid-template-rows: repeat(7, 9px);
+  gap: 2px;
+}
+
+.lamp,
+.lamp-spacer {
+  display: block;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .lamp {
-  display: block;
-  width: 13px;
-  height: 13px;
-  padding: 0;
-  margin: auto;
-  border-radius: 2.5px;
-  border: 1px solid rgba(148, 126, 92, 0.18);
+  border-radius: 2px;
+  border: 1px solid rgba(148, 126, 92, 0.14);
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
+/* 统一古鎏金单色系，按明暗与饱和度区分五阶（无记录 + 四档活跃度） */
 .lamp--0 {
-  background: rgba(24, 22, 20, 0.92);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+  background: rgba(36, 32, 28, 0.88);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.72);
 }
 
 .lamp--1 {
-  background: radial-gradient(circle at 38% 34%, #a87535 0%, #5e3d18 75%, #38230c 100%);
-  border-color: rgba(196, 152, 86, 0.48);
-  box-shadow: 0 0 6px rgba(194, 135, 56, 0.26);
+  background: #5c4520;
+  border-color: rgba(154, 118, 62, 0.44);
 }
 
 .lamp--2 {
-  background: radial-gradient(circle at 38% 34%, #6ab08b 0%, #35664d 72%, #1d3c2c 100%);
-  border-color: rgba(132, 198, 162, 0.56);
-  box-shadow: 0 0 8px rgba(78, 138, 107, 0.42);
+  background: #987130;
+  border-color: rgba(200, 158, 86, 0.58);
 }
 
 .lamp--3 {
-  background: radial-gradient(circle at 36% 32%, #fff0c6 0%, #d4b47a 52%, #7d5b28 100%);
-  border-color: rgba(242, 218, 162, 0.82);
-  box-shadow: 0 0 10px rgba(212, 180, 122, 0.56);
+  background: #cfa24c;
+  border-color: rgba(232, 196, 120, 0.76);
+  box-shadow: 0 0 4px rgba(212, 168, 84, 0.34);
 }
 
-.lamp--future {
-  opacity: 0.28;
+.lamp--4 {
+  background: #fae29c;
+  border-color: rgba(255, 240, 194, 0.92);
+  box-shadow: 0 0 7px rgba(244, 206, 122, 0.56);
 }
 
 .lamp--today {
-  outline: 1.5px solid var(--kaoyan-gold-bright);
+  outline: 1px solid var(--kaoyan-gold-bright);
   outline-offset: 1px;
 }
 
 .lamp--selected,
 .lamp:hover {
-  transform: scale(1.22);
-  border-color: #f3e0b2;
+  transform: scale(1.28);
+  border-color: #fff2cc;
+  z-index: 2;
+}
+
+.constellation-month-label {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--kaoyan-text-muted);
+  white-space: nowrap;
+  min-height: 13px;
 }
 
 .constellation-caption {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   font-size: 12px;
   color: var(--kaoyan-text-secondary);
   font-variant-numeric: tabular-nums;
@@ -321,7 +399,7 @@ function cellLabel(cell: DaySignal): string {
   }
 
   .constellation-body {
-    padding: 0 14px 14px;
+    padding: 0 14px 12px;
   }
 }
 </style>

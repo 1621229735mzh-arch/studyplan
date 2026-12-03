@@ -7,6 +7,7 @@ import { PORTRAIT_SCENE_IDS, resolvePortraitBackdrop } from '@/characters/backgr
 import { autoFitSpinePlayerViewport, computeFittedViewport, scanOpaquePixelBounds } from '@/characters/framing'
 import { randomPortrait, type Portrait } from '@/characters/catalog'
 import type { SpinePlayer } from '@/characters/runtime'
+import portraitSceneCatalog from '../fixtures/portrait-scene-catalog.json'
 
 const mocks = vi.hoisted(() => ({ catalog: vi.fn(), runtime: vi.fn() }))
 vi.mock('@/characters/catalog', async importOriginal => ({
@@ -20,10 +21,14 @@ const portraits: Portrait[] = ['衣装一', '衣装二', '衣装三'].map((costu
 let instances: FakePlayer[]
 let intersection: (entries: { isIntersecting: boolean }[]) => void
 let disconnect: ReturnType<typeof vi.fn>
+let frames: Map<number, FrameRequestCallback>
+let frameSequence: number
 class FakePlayer implements SpinePlayer {
   paused = true
   play = vi.fn(() => { this.paused = false })
   pause = vi.fn(() => { this.paused = true })
+  stopRendering = vi.fn()
+  drawFrame = vi.fn()
   dispose = vi.fn()
   listener?: { complete(entry: { trackIndex: number; animation: { name: string } }): void }
   animationState = {
@@ -38,16 +43,37 @@ beforeEach(() => {
   vi.spyOn(Math, 'random').mockReturnValue(0)
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
   instances = []
+  frames = new Map()
+  frameSequence = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    const id = ++frameSequence
+    frames.set(id, callback)
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames.delete(id) })
   disconnect = vi.fn()
   vi.stubGlobal('IntersectionObserver', class {
     constructor(callback: typeof intersection) { intersection = callback }
-    observe() {}
+    observe() { intersection([{ isIntersecting: true }]) }
     disconnect = disconnect
   })
   mocks.catalog.mockResolvedValue(portraits)
   mocks.runtime.mockResolvedValue({ SpinePlayer: FakePlayer })
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+async function mountStage() {
+  const wrapper = mount(CharacterStage)
+  await vi.advanceTimersByTimeAsync(180)
+  await flushPromises()
+  return wrapper
+}
+
+function renderFrame(time: number) {
+  const callbacks = [...frames.values()]
+  frames.clear()
+  for (const callback of callbacks) callback(time)
+}
 
 describe('动态立绘与随机切换', () => {
   it('按独立立绘均等抽取，同一角色不同服装分别可选，下一个避开当前项', () => {
@@ -61,8 +87,7 @@ describe('动态立绘与随机切换', () => {
     expect(randomPortrait([])).toBeUndefined()
   })
   it('进入、点击下一个、切换业务页均重新抽取，并释放前一个播放器', async () => {
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     instances[0].loaded()
     await flushPromises()
     expect(wrapper.text()).toContain('同一角色 · 衣装一')
@@ -76,6 +101,7 @@ describe('动态立绘与随机切换', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('同一角色 · 衣装二')
     await wrapper.setProps({ refreshKey: '/plan', pageTitle: '计划' })
+    await vi.advanceTimersByTimeAsync(180)
     await flushPromises()
     expect(instances[1].dispose).toHaveBeenCalledOnce()
     expect(wrapper.text()).toContain('计划 · CHARACTER')
@@ -84,8 +110,7 @@ describe('动态立绘与随机切换', () => {
     expect(instances[2].dispose).toHaveBeenCalledOnce()
   })
   it('五秒触发动作，完成后回到待机；不可见暂停，恢复可见重新计时', async () => {
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     const player = instances[0]
     player.loaded()
     await flushPromises()
@@ -105,8 +130,7 @@ describe('动态立绘与随机切换', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
   it('后台页暂停，卸载后移除事件监听且不再播放', async () => {
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     instances[0].loaded()
     await flushPromises()
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
@@ -120,8 +144,7 @@ describe('动态立绘与随机切换', () => {
     expect(instances[0].animationState.setAnimation).not.toHaveBeenCalled()
   })
   it('快速切换和卸载期间迟到的加载回调不会复活旧播放器', async () => {
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     const old = instances[0]
     await wrapper.get('.character-stage__next').trigger('click')
     await flushPromises()
@@ -136,8 +159,7 @@ describe('动态立绘与随机切换', () => {
   })
   it('目录加载失败可重试，不留下失效的动作定时器', async () => {
     mocks.catalog.mockRejectedValueOnce(new Error('offline'))
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     expect(wrapper.text()).toContain('立绘暂时无法显示')
     await wrapper.get('.character-stage__next').trigger('click')
     await flushPromises()
@@ -151,8 +173,7 @@ describe('动态立绘与随机切换', () => {
       { ...portraits[0], id: 'e0c23ea74844db57eba8', character: '悠丝缇亚', costume: '血之贪食者' },
       portraits[1]
     ])
-    const wrapper = mount(CharacterStage)
-    await flushPromises()
+    const wrapper = await mountStage()
     expect(wrapper.attributes('data-scene-id')).toBe('gothic-cathedral')
     expect(wrapper.get('img.character-stage__bg').attributes('src')).toBeTruthy()
     await wrapper.get('.character-stage__next').trigger('click')
@@ -160,10 +181,39 @@ describe('动态立绘与随机切换', () => {
     expect(wrapper.attributes('data-scene-id')).toBe('classic-canvas')
     wrapper.unmount()
   })
-  it('13 套主题油画场景完整覆盖全部 208 套立绘，且每套场景均有命中并保留兜底', () => {
-    const catalogPath = resolve(process.cwd(), 'public/characters/browndust2/catalog.json')
-    const raw = JSON.parse(readFileSync(catalogPath, 'utf-8')) as { version: number; entries: Portrait[] }
-    const catalog = raw.entries
+  it('聚焦模式不启动隐藏立绘，恢复后绘制，并合并快速切页', async () => {
+    const wrapper = mount(CharacterStage, { props: { active: false } })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(instances).toHaveLength(0)
+    await wrapper.setProps({ active: true })
+    await vi.advanceTimersByTimeAsync(100)
+    await wrapper.setProps({ refreshKey: '/plan' })
+    await vi.advanceTimersByTimeAsync(100)
+    await wrapper.setProps({ refreshKey: '/learning' })
+    await vi.advanceTimersByTimeAsync(180)
+    expect(instances).toHaveLength(1)
+
+    const player = instances[0]
+    expect(player.stopRendering).toHaveBeenCalledOnce()
+    player.loaded()
+    await flushPromises()
+    for (let frame = 0; frame < 60; frame++) renderFrame(frame * 1000 / 60)
+    expect(player.drawFrame).toHaveBeenCalledTimes(30)
+    await wrapper.setProps({ active: false })
+    expect(frames.size).toBe(0)
+    expect(player.pause).toHaveBeenCalledOnce()
+    await wrapper.setProps({ active: true })
+    expect(frames.size).toBe(1)
+    expect(instances).toHaveLength(1)
+    wrapper.unmount()
+    expect(frames.size).toBe(0)
+  })
+  const sceneCatalogs = [{ name: '仓库目录夹具', catalog: portraitSceneCatalog }]
+  if (process.env.PORTRAIT_CATALOG_PATH) {
+    const raw = JSON.parse(readFileSync(resolve(process.env.PORTRAIT_CATALOG_PATH), 'utf-8')) as { entries: typeof portraitSceneCatalog }
+    sceneCatalogs.push({ name: '实际生成目录', catalog: raw.entries })
+  }
+  it.each(sceneCatalogs)('$name 的 208 套立绘全部命中主题场景，且保留兜底', ({ catalog }) => {
     expect(catalog).toHaveLength(208)
 
     const counts = new Map<string, number>()

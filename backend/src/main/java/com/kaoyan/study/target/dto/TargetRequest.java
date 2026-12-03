@@ -1,11 +1,15 @@
 package com.kaoyan.study.target.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * 新建/修改候选目标的请求。
@@ -32,7 +36,7 @@ public record TargetRequest(
         Integer sortOrder,
 
         /** 链接元素逐个校验：地址必填、长度受限，见 {@link LinkRequest}。 */
-        List<@Valid LinkRequest> links,
+        List<@NotNull(message = "参考链接不能为空") @Valid LinkRequest> links,
 
         @NotNull(message = "缺少数据版本，无法安全更新")
         Long version) {
@@ -49,5 +53,21 @@ public record TargetRequest(
 
             @Size(max = 100, message = "链接名称过长")
             String label) {
+        private static final Pattern WEB_ADDRESS = Pattern.compile(
+                "^https?://[^/\\\\?#\\s][^\\\\\\s]*$", Pattern.CASE_INSENSITIVE);
+
+        @JsonIgnore
+        @AssertTrue(message = "请填写完整的 HTTP 或 HTTPS 网页地址")
+        public boolean isWebAddress() {
+            if (url == null || url.isBlank()) return true; // @NotBlank 提供缺少地址的提示
+            String address = url.trim();
+            if (!WEB_ADDRESS.matcher(address).matches()) return false;
+            try {
+                var uri = UriComponentsBuilder.fromUriString(address, UriComponentsBuilder.ParserType.WHAT_WG).build();
+                return uri.getHost() != null && !uri.getHost().isEmpty();
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
     }
 }

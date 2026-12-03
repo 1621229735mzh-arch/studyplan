@@ -236,6 +236,56 @@ class PlanWorkspaceIntegrationTest {
         assertThat(workspace.read(date,date,subjectId).entries().getFirst().completedAmount()).isEqualByComparingTo("0");
     }
     @Test
+    void boundedWorkspaceMatchesFullEntriesAndKeepsUnitsSeparate() {
+        var pages=units.create(new StudyUnitRequest("页-"+UUID.randomUUID().toString().substring(0,8),0,true)).getId();
+        var lecture=tasks.create(new TaskCreateRequest(subjectId,null,"章节讲解",unitId,BigDecimal.TEN));
+        var reading=tasks.create(new TaskCreateRequest(subjectId,null,"教材阅读",pages,BigDecimal.TEN));
+        daily.addItem(date,new DailyItemCreateRequest(lecture.getId(),BigDecimal.ONE,null,null));
+        daily.addItem(date.plusDays(1),new DailyItemCreateRequest(reading.getId(),BigDecimal.TEN,null,null));
+        daily.addItem(date.minusDays(1),new DailyItemCreateRequest(lecture.getId(),BigDecimal.ONE,null,null));
+        records.create(new StudyRecordCreateRequest(lecture.getId(),null,null,date,new BigDecimal("0.5"),null,null,null,null));
+        records.create(new StudyRecordCreateRequest(reading.getId(),null,null,date.plusDays(1),new BigDecimal("2"),null,null,null,null));
+        records.create(new StudyRecordCreateRequest(reading.getId(),null,null,date.plusDays(2),new BigDecimal("3"),null,null,null,null));
+
+        var full=workspace.read(null,null,subjectId);
+        var bounded=workspace.read(date,date.plusDays(1),subjectId);
+        assertThat(bounded.entries()).containsExactlyElementsOf(full.entries().stream()
+                .filter(row->!row.date().isBefore(date) && !row.date().isAfter(date.plusDays(1))).toList());
+        assertThat(bounded.months().getFirst().amounts()).extracting(PlanWorkspaceResponse.Amount::unitId)
+                .containsExactly(unitId,pages);
+        assertThat(bounded.entries().getLast().completedAmount()).isEqualByComparingTo("2");
+        assertThat(workspace.read(date.plusDays(2),date.plusDays(2),subjectId).entries()).isEmpty();
+    }
+
+    @Test
+    void taskListKeepsFiltersOrderAndExecutionMetadata() {
+        var ordinary=tasks.create(new TaskCreateRequest(subjectId,null,"常规任务",unitId,BigDecimal.TEN));
+        var numbered=tasks.create(new TaskCreateRequest(subjectId,null,"题号任务",unitId,BigDecimal.TEN));
+        var timed=tasks.create(new TaskCreateRequest(subjectId,null,"按时长记录",unitId,null));
+        jdbc.update("INSERT INTO task_sequence(task_id,start_date,end_date,mode) VALUES(?,?,?,'SELECT_BY_NUMBER')",
+                numbered.getId(),date,date.plusDays(1));
+        jdbc.update("INSERT INTO task_activity(task_id,mode,flexible_minutes) VALUES(?,'TIMED_STUDY',0)",timed.getId());
+        var client=new HttpTestClient("http://127.0.0.1:"+port);
+        assertThat(client.post("/api/auth/login","{\"username\":\"kaoyan\",\"password\":\"test-only-password\"}",
+                client.fetchCsrfToken()).status()).isEqualTo(200);
+        var list=client.get("/api/plan/tasks?subjectId="+subjectId+"&status=ACTIVE");
+        assertThat(list.status()).isEqualTo(200);
+        var rows=json.readTree(list.body());
+        var baseline=tasks.list(subjectId,null,"ACTIVE");
+        assertThat(rows.size()).isEqualTo(3);
+        for (int i=0;i<rows.size();i++) {
+            var id=rows.get(i).get("id").longValue();
+            assertThat(id).isEqualTo(baseline.get(i).getId());
+            assertThat(rows.get(i).get("sequential").booleanValue()).isEqualTo(id==numbered.getId());
+            if (id==timed.getId()) assertThat(rows.get(i).get("activityMode").asString()).isEqualTo("TIMED_STUDY");
+            if (id==ordinary.getId()) assertThat(rows.get(i).has("activityMode")).isFalse();
+        }
+        var empty=client.get("/api/plan/tasks?subjectId="+subjectId+"&status=ARCHIVED");
+        assertThat(empty.status()).isEqualTo(200);
+        assertThat(json.readTree(empty.body()).isEmpty()).isTrue();
+    }
+
+    @Test
     void httpRequiresAuthenticationCsrfAndReturnsFieldErrors() {
         var client=new HttpTestClient("http://127.0.0.1:"+port);
         assertThat(client.get("/api/plan/workspace").status()).isEqualTo(401);

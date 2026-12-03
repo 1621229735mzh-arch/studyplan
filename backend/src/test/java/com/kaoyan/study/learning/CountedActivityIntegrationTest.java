@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.*;
 class CountedActivityIntegrationTest {
     @DynamicPropertySource static void db(DynamicPropertyRegistry r) {MySqlTestSupport.registerDataSource(r);}
     @Autowired PlanImportService imports;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired RecordArchiveService archive;
     @Autowired TaskService tasks;
@@ -57,26 +58,26 @@ class CountedActivityIntegrationTest {
         learning=tasks.list(subject,null,null).stream().filter(t->t.getTitle().equals("新词")).findFirst().orElseThrow().getId();
         review=tasks.list(subject,null,null).stream().filter(t->t.getTitle().equals("复习")).findFirst().orElseThrow().getId();
     }
-    DayLearningTaskView snapshot(Long id) {return records.dayTasks(date).stream().filter(t->t.id().equals(id)).findFirst().orElseThrow();}
+    DayLearningTaskView snapshot(Long id) {return dayLearning.dayTasks(date).stream().filter(t->t.id().equals(id)).findFirst().orElseThrow();}
     DayProgressRequest request(Long id,int amount) {return new DayProgressRequest(date,id,100,null,snapshot(id).revision(),UUID.randomUUID().toString(),BigDecimal.valueOf(amount),null);}
     @Test void quantitiesAreIndependentAndNeverCarryToTomorrow() {
-        records.recordDayProgress(request(learning,37));var r=records.recordDayProgress(request(review,120));
+        dayLearning.recordDayProgress(request(learning,37));var r=dayLearning.recordDayProgress(request(review,120));
         assertThat(r.amount()).isNull();assertThat(r.reviewAmount()).isEqualByComparingTo("120");assertThat(r.durationMinutes()).isNull();
         assertThat(tasks.progress(learning).completedAmount()).isEqualByComparingTo("37");
         assertThat(tasks.progress(review).completedAmount()).isEqualByComparingTo("0");
         assertThat(archive.archive(date,date,subject,null).stats().amounts()).singleElement().satisfies(a->assertThat(a.amount()).isEqualByComparingTo("37"));
         assertThat(today.today(date).sections().stream().flatMap(s->s.tasks().stream()).filter(t->t.id().equals(review)&&t.kind().equals("LEARNING")).findFirst().orElseThrow().recordedAmount()).isEqualByComparingTo("120");
         assertThat(snapshot(review).completionPercent()).isEqualByComparingTo("100");
-        assertThat(records.dayTasks(date.plusDays(1)).stream().filter(t->t.id().equals(review)).findFirst().orElseThrow().completionPercent()).isEqualByComparingTo("0");
+        assertThat(dayLearning.dayTasks(date.plusDays(1)).stream().filter(t->t.id().equals(review)).findFirst().orElseThrow().completionPercent()).isEqualByComparingTo("0");
         assertThat(workspace.read(date,date.plusDays(1),subject).months().getFirst().amounts()).singleElement().satisfies(a->assertThat(a.completedAmount()).isEqualByComparingTo("37"));
         var revision=snapshot(review).revision();records.delete(r.id(),r.version());
         assertThat(snapshot(review).revision()).isNotEqualTo(revision);assertThat(snapshot(review).completionPercent()).isEqualByComparingTo("0");
     }
     @Test void editsAndMultipleSessionsUpdateReviewOnly() {
-        var first=records.recordDayProgress(request(review,120));
+        var first=dayLearning.recordDayProgress(request(review,120));
         var edited=records.update(first.id(),new StudyRecordUpdateRequest(review,null,null,date,new BigDecimal("80"),null,null,null,first.version()));
         assertThat(edited.reviewAmount()).isEqualByComparingTo("80");assertThat(edited.amount()).isNull();
-        records.recordDayProgress(request(review,20));
+        dayLearning.recordDayProgress(request(review,20));
         var group=archive.archive(date,date,subject,review).months().getFirst().weeks().getFirst().days().getFirst().groups().getFirst();
         assertThat(group.reviewAmount()).isEqualByComparingTo("100");assertThat(group.amount()).isNull();
         assertThatThrownBy(()->records.update(first.id(),new StudyRecordUpdateRequest(learning,null,null,date,BigDecimal.TEN,null,null,null,edited.version()))).isInstanceOf(BusinessException.class);
@@ -85,8 +86,8 @@ class CountedActivityIntegrationTest {
     @Test void catalogShowsBothQuantityTasksWithoutInventingTotalsAndRecalculatesEditsAndDeletes() {
         var empty=catalog.library().activities().stream().filter(a->a.taskId().equals(review)).findFirst().orElseThrow();
         assertThat(empty.recordedAmount()).isZero();assertThat(empty.recordCount()).isZero();
-        records.recordDayProgress(request(learning,37));records.recordDayProgress(request(learning,13));
-        var first=records.recordDayProgress(request(review,120));records.recordDayProgress(request(review,20));
+        dayLearning.recordDayProgress(request(learning,37));dayLearning.recordDayProgress(request(learning,13));
+        var first=dayLearning.recordDayProgress(request(review,120));dayLearning.recordDayProgress(request(review,20));
         records.create(new StudyRecordCreateRequest(review,null,null,date.plusDays(1),new BigDecimal("30"),null,null,null,UUID.randomUUID().toString()));
         var library=catalog.library();
         var study=library.activities().stream().filter(a->a.taskId().equals(learning)).findFirst().orElseThrow();
@@ -104,19 +105,19 @@ class CountedActivityIntegrationTest {
     @Test void retriesConcurrencyStaleAndDeletedRequestsDoNotDoubleCount() throws Exception {
         var request=request(review,67);
         try(var pool=Executors.newFixedThreadPool(2)) {
-            var a=pool.submit(()->records.recordDayProgress(request));var b=pool.submit(()->records.recordDayProgress(request));
+            var a=pool.submit(()->dayLearning.recordDayProgress(request));var b=pool.submit(()->dayLearning.recordDayProgress(request));
             assertThat(a.get(20,TimeUnit.SECONDS).id()).isEqualTo(b.get(20,TimeUnit.SECONDS).id());
         }
         assertThat(records.list(date,date,review,null)).hasSize(1);
         var stale=request(review,12);var row=records.list(date,date,review,null).getFirst();records.delete(row.id(),row.version());
-        assertThatThrownBy(()->records.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(()->records.recordDayProgress(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(request)).isInstanceOf(BusinessException.class);
         var freshRevision=snapshot(review).revision();
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date,review,100,null,freshRevision,request.clientToken(),new BigDecimal("67"),null))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date,review,100,null,freshRevision,request.clientToken(),new BigDecimal("67"),null))).isInstanceOf(BusinessException.class);
     }
     @Test void sameTokenCannotBeUsedForChangedQuantityOrMissingToken() {
-        var first=request(review,67);records.recordDayProgress(first);
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date,review,100,null,snapshot(review).revision(),first.clientToken(),new BigDecimal("68"),null))).isInstanceOf(BusinessException.class);
+        var first=request(review,67);dayLearning.recordDayProgress(first);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date,review,100,null,snapshot(review).revision(),first.clientToken(),new BigDecimal("68"),null))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->records.create(new StudyRecordCreateRequest(review,null,null,date,BigDecimal.TEN,null,null,null,null))).isInstanceOf(BusinessException.class);
         assertThat(records.list(date,date,review,null)).hasSize(1);
     }
@@ -131,7 +132,7 @@ class CountedActivityIntegrationTest {
                 .replace("COUNT_REVIEW","CHECK_ONLY").replace("COUNT_STUDY","TIMED_STUDY");
         var p=imports.preview(old);imports.confirm(new PlanImportRequest(old,p.previewToken()));
         var oldTask=tasks.list(subject,null,null).stream().filter(t->t.getTitle().equals("复习")&&!t.getId().equals(review)).findFirst().orElseThrow();
-        records.confirmDay(new DayConfirmationRequest(date,oldTask.getId(),true,snapshot(oldTask.getId()).revision(),UUID.randomUUID().toString()));
+        dayLearning.confirmDay(new DayConfirmationRequest(date,oldTask.getId(),true,snapshot(oldTask.getId()).revision(),UUID.randomUUID().toString()));
         var original=records.list(date,date,oldTask.getId(),null).getFirst();
         var preview=conversion.preview(oldTask.getId());
         assertThat(preview.preservedRecordCount()).isEqualTo(1);
@@ -139,7 +140,7 @@ class CountedActivityIntegrationTest {
         var kept=records.get(original.id());assertThat(kept.amount()).isNull();assertThat(kept.reviewAmount()).isNull();assertThat(kept.version()).isEqualTo(original.version());
         var history=catalog.library().activities().stream().filter(a->a.taskId().equals(oldTask.getId())).findFirst().orElseThrow();
         assertThat(history.recordedAmount()).isNull();assertThat(history.unknownQuantityRecords()).isEqualTo(1);assertThat(history.recordCount()).isEqualTo(1);
-        records.recordDayProgress(request(oldTask.getId(),40));
+        dayLearning.recordDayProgress(request(oldTask.getId(),40));
         var mixed=catalog.library().activities().stream().filter(a->a.taskId().equals(oldTask.getId())).findFirst().orElseThrow();
         assertThat(mixed.recordedAmount()).isEqualByComparingTo("40");assertThat(mixed.unknownQuantityRecords()).isEqualTo(1);assertThat(mixed.learningDays()).isEqualTo(1);
         assertThat(snapshot(oldTask.getId()).completionPercent()).isEqualByComparingTo("100");

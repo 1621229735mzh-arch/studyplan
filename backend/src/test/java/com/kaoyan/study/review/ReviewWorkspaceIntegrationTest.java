@@ -18,15 +18,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Transactional
 class ReviewWorkspaceIntegrationTest {
     @Autowired ReviewWorkspaceService workspace;
@@ -38,6 +44,7 @@ class ReviewWorkspaceIntegrationTest {
     @Autowired RecordArchiveService archive;
     @Autowired CatalogService catalog;
     @Autowired StudyDay studyDay;
+    @Autowired MockMvc mvc;
     private Long subjectId;
     private Long taskId;
     private ReviewItem item;
@@ -45,7 +52,7 @@ class ReviewWorkspaceIntegrationTest {
 
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         MySqlTestSupport.registerDataSource(registry);
-        registry.add("app.preset-account.username", () -> "review-test");
+        registry.add("app.preset-account.username", () -> "kaoyan");
         registry.add("app.preset-account.password", () -> "test-only-password");
     }
     @BeforeEach void setup() {
@@ -117,6 +124,29 @@ class ReviewWorkspaceIntegrationTest {
         assertThatThrownBy(() -> workspace.schedule(new ReviewScheduleRequest(item.getId(), date.plusDays(1), reviews.get(item.getId()).getVersion())))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("归档");
         assertThat(archive.archive(date, date, subjectId, taskId).stats().reviewRecordCount()).isEqualTo(1);
+    }
+
+    @Test void archiveSubjectScopeFiltersStudyAndReviewBeforeGroupingAndCounting() throws Exception {
+        var first = subjects.create(new SubjectRequest("微机原理", "期末课程", null, 0, true)).getId();
+        var second = subjects.create(new SubjectRequest("数据库", "期末课程", null, 0, true)).getId();
+        var unit = units.create(new StudyUnitRequest("学科范围-讲-" + taskId, 0, true)).getId();
+        records.create(new StudyRecordCreateRequest(null, first, unit, date, BigDecimal.ONE, 25, "阅读", null, UUID.randomUUID().toString()));
+        records.create(new StudyRecordCreateRequest(null, second, unit, date, BigDecimal.ONE, null, "练习", null, UUID.randomUUID().toString()));
+        reviews.recordReview(new ReviewRecordCreateRequest(item.getId(), date, MasteryResult.MASTERED, null, null, null, UUID.randomUUID().toString()));
+
+        mvc.perform(get("/api/learning/archive").with(user("review-test"))
+                        .param("from", date.toString()).param("to", date.toString())
+                        .param("subjectIds", first + "," + second))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stats.recordCount").value(2))
+                .andExpect(jsonPath("$.stats.studyMinutes").value(25))
+                .andExpect(jsonPath("$.stats.reviewRecordCount").value(0))
+                .andExpect(jsonPath("$.months[0].weeks[0].days[0].groups.length()").value(2));
+
+        var narrowed = archive.archive(date, date, first, null, java.util.Set.of(first, second));
+        assertThat(narrowed.stats().recordCount()).isEqualTo(1);
+        assertThat(archive.archive(date, date, null, taskId, java.util.Set.of(first, second)).months()).isEmpty();
+        assertThat(archive.archive(date, date, null, taskId, java.util.Set.of(first, subjectId)).stats().reviewRecordCount()).isEqualTo(1);
     }
 
     @Test void reviewOnlyDatesAcrossMonthBoundaryAreNotDuplicatedAndRepeatedContentCountsOnce() {

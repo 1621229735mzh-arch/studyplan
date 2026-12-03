@@ -3,6 +3,7 @@ package com.kaoyan.study.today.service;
 import com.kaoyan.study.settings.service.StudyDay;
 
 import com.kaoyan.study.learning.dto.StudyRecordView;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.DailyPlanItemView;
 import com.kaoyan.study.plan.service.DailyPlanService;
@@ -44,12 +45,14 @@ public class TodayService {
     private final com.kaoyan.study.review.service.ReviewQuestService reviewQuestService;
     private final SubjectService subjectService;
     private final DailyPlanService dailyPlanService;
+    private final DayLearningService dayLearning;
     private final StudyRecordService studyRecordService;
     private final ReviewService reviewService;
     private final StudySettingsService studySettingsService;
 
     public TodayService(DailyPlanService dailyPlanService,
                         StudyRecordService studyRecordService,
+                        DayLearningService dayLearning,
                         ReviewService reviewService,
                         StudySettingsService studySettingsService,
                         SubjectService subjectService, StudyDay studyDay,
@@ -61,6 +64,7 @@ public class TodayService {
         this.studyDay = studyDay;
         this.dailyPlanService = dailyPlanService;
         this.studyRecordService = studyRecordService;
+        this.dayLearning = dayLearning;
         this.reviewService = reviewService;
         this.studySettingsService = studySettingsService;
     }
@@ -98,18 +102,19 @@ public class TodayService {
         for (String name : java.util.List.of("数学一", "英语一", "政治", "408")) groups.put(name, new ArrayList<>());
         var actual = new HashMap<String, Integer>();
         var missingDurations = new HashMap<String, Integer>();
-        var recordedLearningTaskIds = records.stream().map(StudyRecordView::taskId)
-                .filter(Objects::nonNull).collect(Collectors.toSet());
+        var recordsByTask = records.stream().filter(record -> record.taskId() != null)
+                .collect(Collectors.groupingBy(StudyRecordView::taskId));
         var startedReviewTaskIds = new HashSet<Long>();
-        for (var task : studyRecordService.dayTasks(planDate)) {
+        for (var task : dayLearning.dayTasks(planDate, plannedTasks, records)) {
+            var taskRecords = recordsByTask.getOrDefault(task.id(), List.of());
             String group = "MAIN".equals(taskQuests.get(task.id()))
                     ? subjectNames.getOrDefault(task.subjectId(),"未分类") : sectionName(subjectNames.get(task.subjectId()));
             groups.computeIfAbsent(group, x -> new ArrayList<>()).add(new TodayChecklistTask(
                     "LEARNING", task.id(), task.title(), task.completionPercent(), task.estimatedMinutes(),
                     task.remainingMinutes(), task.revision(), null, (task.activity()!=null || task.sequence()!=null && "SELECT_BY_NUMBER".equals(task.sequence().mode()) || task.plannedAmount()!=null && task.plannedAmount().signum() > 0) && (task.sequence()==null || task.sequence().actionable()), task.sequence()==null ? null : task.sequence().summary(),task.activity(),task.unitName(),task.continuation(),
                     "COUNT_REVIEW".equals(task.activity()==null ? null:task.activity().mode()) && task.completionPercent().signum()>0
-                            && records.stream().filter(r->task.id().equals(r.taskId())).allMatch(r->r.reviewAmount()==null) ? null :
-                    records.stream().filter(r->task.id().equals(r.taskId())).map(r->r.reviewAmount()!=null ? r.reviewAmount():r.amount()).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add)));
+                            && taskRecords.stream().allMatch(r->r.reviewAmount()==null) ? null :
+                    taskRecords.stream().map(r->r.reviewAmount()!=null ? r.reviewAmount():r.amount()).filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add)));
         }
         for (var record : records) {
             String group = sectionName(subjectNames.get(record.subjectId()));
@@ -157,7 +162,7 @@ public class TodayService {
                 if (task.completionPercent().compareTo(BigDecimal.valueOf(100)) >= 0) {
                     completed++;
                 } else if (task.completionPercent().signum() > 0
-                        || ("LEARNING".equals(task.kind()) ? recordedLearningTaskIds : startedReviewTaskIds).contains(task.id())) {
+                        || ("LEARNING".equals(task.kind()) ? recordsByTask.keySet() : startedReviewTaskIds).contains(task.id())) {
                     inProgress++;
                 } else {
                     remaining++;

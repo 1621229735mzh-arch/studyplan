@@ -1,5 +1,6 @@
 package com.kaoyan.study.plan.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.plan.dto.*;
@@ -72,7 +73,7 @@ public class PlanImportService {
         }
         long revision=mapper.revision();
         // 绑定文件及预览时的数据快照。目录、任务或日安排变化后必须重新预览。
-        String token=digest(doc.planId()+":"+hash+":"+revision+":"+json.writeValueAsString(entries)
+        String token=TextDigest.sha256(doc.planId()+":"+hash+":"+revision+":"+json.writeValueAsString(entries)
                 +json.writeValueAsString(subjects.list(false))+json.writeValueAsString(units.list(false)));
         return new PlanImportPreview(token,revision,doc,doc.tasks().size(),doc.days().size(),
                 doc.days().stream().mapToInt(d -> d.items().size()).sum(),warnings);
@@ -312,11 +313,7 @@ public class PlanImportService {
                         .map(d -> new PlanImportDocument.Day(d.date(),d.items().stream()
                                 .sorted(Comparator.comparing(PlanImportDocument.Item::taskKey))
                                 .map(i -> new PlanImportDocument.Item(i.taskKey(),i.amount()==null ? null:i.amount().setScale(2),i.estimatedMinutes())).toList())).toList());
-        return digest(json.writeValueAsString(canonical));
-    }
-    public static String digest(String text) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))); }
-        catch (Exception ex) { throw new IllegalStateException(ex); }
+        return TextDigest.sha256(json.writeValueAsString(canonical));
     }
     private static String safeMessage(Exception ex) {
         String message=ex.getMessage()==null?"字段或日期格式无效":ex.getMessage().split("\\n")[0];

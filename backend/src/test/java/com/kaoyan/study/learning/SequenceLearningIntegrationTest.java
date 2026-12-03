@@ -24,6 +24,7 @@ class SequenceLearningIntegrationTest {
     @org.springframework.boot.test.web.server.LocalServerPort int port;
     @Autowired com.kaoyan.study.today.service.TodayService today;
     @Autowired PlanImportService imports;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired SequenceLearningService sequences;
     @Autowired TaskService tasks;
@@ -76,7 +77,7 @@ class SequenceLearningIntegrationTest {
         var attempt=records.create(request(0,0,null,UUID.randomUUID().toString()));
         assertThat(attempt.sequenceItemId()).isEqualTo(items.getFirst().id());
         assertThat(sequences.state(taskId,date.plusDays(1)).dayItem().key()).isEqualTo("31");
-        assertThat(records.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow().plannedAmount()).isEqualByComparingTo("1");
+        assertThat(dayLearning.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow().plannedAmount()).isEqualByComparingTo("1");
         complete(1,0);
         assertThat(sequences.state(taskId,date.plusDays(1)).dayItem().key()).isEqualTo("31");
         assertThat(sequences.state(taskId,date.plusDays(2)).current().key()).isEqualTo("32");
@@ -112,12 +113,12 @@ class SequenceLearningIntegrationTest {
         assertThat(sequences.state(taskId,date.plusDays(2)).current().key()).isEqualTo("33");
     }
     @Test void dayProgressChecksCrossDayRevisionAndDoesNotCountPartialAttempts() {
-        var snapshot=records.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow();
+        var snapshot=dayLearning.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow();
         complete(0,0);
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,100,20,snapshot.revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        var refreshed=records.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow();
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,50,20,refreshed.revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        var attempt=records.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,0,20,refreshed.revision(),UUID.randomUUID().toString()));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,100,20,snapshot.revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        var refreshed=dayLearning.dayTasks(date.plusDays(1)).stream().filter(t -> t.id().equals(taskId)).findFirst().orElseThrow();
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,50,20,refreshed.revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        var attempt=dayLearning.recordDayProgress(new DayProgressRequest(date.plusDays(1),taskId,0,20,refreshed.revision(),UUID.randomUUID().toString()));
         assertThat(attempt.amount()).isNull();
         assertThat(attempt.sequenceItemId()).isEqualTo(items.get(1).id());
     }
@@ -153,15 +154,15 @@ class SequenceLearningIntegrationTest {
     }
 
     @Test void untimedAttemptDoesNotAdvanceAndUntimedCompletionDoes() {
-        var snapshot=records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var snapshot=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
         var attempt=new DayProgressRequest(date,taskId,0,null,snapshot.revision(),UUID.randomUUID().toString());
-        var saved=records.recordDayProgress(attempt);
+        var saved=dayLearning.recordDayProgress(attempt);
         assertThat(saved.durationMinutes()).isNull();
         assertThat(saved.amount()).isNull();
-        assertThat(records.recordDayProgress(attempt).id()).isEqualTo(saved.id());
+        assertThat(dayLearning.recordDayProgress(attempt).id()).isEqualTo(saved.id());
         assertThat(sequences.state(taskId,date).current().key()).isEqualTo("31");
-        snapshot=records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
-        records.recordDayProgress(new DayProgressRequest(date,taskId,100,null,snapshot.revision(),UUID.randomUUID().toString()));
+        snapshot=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        dayLearning.recordDayProgress(new DayProgressRequest(date,taskId,100,null,snapshot.revision(),UUID.randomUUID().toString()));
         assertThat(sequences.state(taskId,date.plusDays(1)).current().key()).isEqualTo("32");
     }
 
@@ -185,7 +186,7 @@ class SequenceLearningIntegrationTest {
         enableDaily(date.plusDays(1));
         var count=jdbc.queryForObject("SELECT COUNT(*) FROM daily_plan_item WHERE task_id=?",Long.class,taskId);
         for (var on:List.of(date.plusDays(1),date.plusDays(3650))) {
-            var shown=records.dayTasks(on).stream().filter(t->t.id().equals(taskId)).toList();
+            var shown=dayLearning.dayTasks(on).stream().filter(t->t.id().equals(taskId)).toList();
             assertThat(shown).hasSize(1);
             assertThat(shown.getFirst().plannedAmount()).isNull();
             assertThat(shown.getFirst().completionPercent()).isZero();
@@ -204,16 +205,16 @@ class SequenceLearningIntegrationTest {
     @Test void dailyPracticeUsesExistingMultiProblemRecordingAndReopensOnNextDay() {
         convertNumbers(List.of());enableDaily(date);
         var request=batch(100,List.of(7,10000),UUID.randomUUID().toString());
-        var saved=records.recordCompletedProblems(request);
+        var saved=dayLearning.recordCompletedProblems(request);
         assertThat(saved).hasSize(2);
-        assertThat(records.recordCompletedProblems(request).stream().map(StudyRecordView::id).toList()).isEqualTo(saved.stream().map(StudyRecordView::id).toList());
-        records.recordCompletedProblems(batch(100,List.of(42),UUID.randomUUID().toString()));
+        assertThat(dayLearning.recordCompletedProblems(request).stream().map(StudyRecordView::id).toList()).isEqualTo(saved.stream().map(StudyRecordView::id).toList());
+        dayLearning.recordCompletedProblems(batch(100,List.of(42),UUID.randomUUID().toString()));
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("3");
-        var same=records.dayTasks(date.plusDays(100)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var same=dayLearning.dayTasks(date.plusDays(100)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
         assertThat(same.completedAmount()).isEqualByComparingTo("3");
         assertThat(same.completionPercent()).isEqualByComparingTo("100");
-        assertThat(records.dayTasks(date.plusDays(101)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().completionPercent()).isZero();
-        assertThatThrownBy(()->records.recordCompletedProblems(batch(101,List.of(42),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        assertThat(dayLearning.dayTasks(date.plusDays(101)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().completionPercent()).isZero();
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(batch(101,List.of(42),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->records.create(numbered(-1,888,BigDecimal.ONE,null))).isInstanceOf(BusinessException.class);
     }
     @Test void dailyPracticePreservesHistoryAndKeepsEditDeleteAndStaleChecks() {
@@ -222,18 +223,18 @@ class SequenceLearningIntegrationTest {
         assertThat(records.get(old.id())).usingRecursiveComparison().ignoringFields("taskTitle").isEqualTo(old);
         assertThatThrownBy(()->dailyPractice.enable(taskId,new DailyPracticeService.Request(stale.getVersion(),date,"覆盖"))).isInstanceOf(BusinessException.class);
         var request=batch(100,List.of(1234),UUID.randomUUID().toString());
-        var created=records.recordCompletedProblems(request).getFirst();
+        var created=dayLearning.recordCompletedProblems(request).getFirst();
         var changed=records.update(created.id(),new StudyRecordUpdateRequest(taskId,null,null,date.plusDays(100),BigDecimal.ONE,null,
                 created.content(),created.note(),created.version(),created.sequenceItemId(),9999));
         assertThat(changed.sequenceTitle()).isEqualTo("LeetCode 9999");
         records.delete(changed.id(),changed.version());
-        assertThatThrownBy(()->records.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
-        assertThat(records.dayTasks(date.plusDays(100)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().completionPercent()).isZero();
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
+        assertThat(dayLearning.dayTasks(date.plusDays(100)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().completionPercent()).isZero();
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("1");
         var task=tasks.get(taskId);
         tasks.update(taskId,new TaskUpdateRequest(task.getSubjectId(),null,task.getTitle(),task.getUnitId(),null,
                 com.kaoyan.study.plan.entity.TaskStatus.ARCHIVED,task.getVersion()));
-        assertThat(records.dayTasks(date.plusDays(101))).noneMatch(t->t.id().equals(taskId));
+        assertThat(dayLearning.dayTasks(date.plusDays(101))).noneMatch(t->t.id().equals(taskId));
     }
     @Test void dailyPracticeRejectsWrongSourceOrStartAndExportsNoDeadline() {
         var task=tasks.get(taskId);
@@ -297,34 +298,34 @@ class SequenceLearningIntegrationTest {
     }
     @Test void numberedDayProgressAllowsSameDayAppendAndRejectsTokenChangesAndDeletedReplay() {
         convertNumbers(List.of());
-        var snapshot=records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var snapshot=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
         var request=new DayProgressRequest(date,taskId,100,null,snapshot.revision(),UUID.randomUUID().toString(),null,null,49);
-        var saved=records.recordDayProgress(request);
-        assertThat(records.recordDayProgress(request).id()).isEqualTo(saved.id());
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date,taskId,100,null,snapshot.revision(),request.clientToken(),null,null,50))).isInstanceOf(BusinessException.class);
-        var refreshed=records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
-        var second=records.recordDayProgress(new DayProgressRequest(date,taskId,100,null,refreshed.revision(),UUID.randomUUID().toString(),null,null,50));
+        var saved=dayLearning.recordDayProgress(request);
+        assertThat(dayLearning.recordDayProgress(request).id()).isEqualTo(saved.id());
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date,taskId,100,null,snapshot.revision(),request.clientToken(),null,null,50))).isInstanceOf(BusinessException.class);
+        var refreshed=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var second=dayLearning.recordDayProgress(new DayProgressRequest(date,taskId,100,null,refreshed.revision(),UUID.randomUUID().toString(),null,null,50));
         assertThat(second.amount()).isEqualByComparingTo("1");
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("2");
         records.delete(saved.id(),saved.version());
-        assertThat(records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().revision()).isNotEqualTo(snapshot.revision());
+        assertThat(dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow().revision()).isNotEqualTo(snapshot.revision());
         assertThatThrownBy(()->records.create(numbered(0,49,BigDecimal.ONE,request.clientToken()))).isInstanceOf(BusinessException.class);
         assertThat(records.list(null,null,taskId,null)).extracting(StudyRecordView::id).containsExactly(second.id());
     }
 
     com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest batch(int day,List<Integer> numbers,String token) {
-        var snapshot=records.dayTasks(date.plusDays(day)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var snapshot=dayLearning.dayTasks(date.plusDays(day)).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
         return new com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest(date.plusDays(day),taskId,numbers,snapshot.revision(),token);
     }
     @Test void multipleProblemsAppendBeyondReferenceTargetAndEditsAndDeletesRecalculate() {
         convertNumbers(List.of());
         var request=batch(0,List.of(31,32),UUID.randomUUID().toString());
-        var first=records.recordCompletedProblems(request);
-        assertThat(records.recordCompletedProblems(request)).extracting(StudyRecordView::id)
+        var first=dayLearning.recordCompletedProblems(request);
+        assertThat(dayLearning.recordCompletedProblems(request)).extracting(StudyRecordView::id)
                 .containsExactlyElementsOf(first.stream().map(StudyRecordView::id).toList());
-        records.recordCompletedProblems(batch(0,List.of(49,128,283),UUID.randomUUID().toString()));
+        dayLearning.recordCompletedProblems(batch(0,List.of(49,128,283),UUID.randomUUID().toString()));
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("5");
-        var day=records.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
+        var day=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(taskId)).findFirst().orElseThrow();
         assertThat(day.completedAmount()).isEqualByComparingTo("5");
         assertThat(day.sequence().actionable()).isTrue();
         var checklist=today.today(date).sections().stream().flatMap(s->s.tasks().stream())
@@ -341,7 +342,7 @@ class SequenceLearningIntegrationTest {
         assertThat(corrected.sequenceTitle()).isEqualTo("LeetCode 3000");
         records.delete(first.get(1).id(),first.get(1).version());
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("4");
-        records.recordCompletedProblems(batch(1,List.of(32),UUID.randomUUID().toString()));
+        dayLearning.recordCompletedProblems(batch(1,List.of(32),UUID.randomUUID().toString()));
         assertThat(records.get(corrected.id()).recordDate()).isEqualTo(date);
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("5");
     }
@@ -349,27 +350,27 @@ class SequenceLearningIntegrationTest {
         convertNumbers(List.of());
         String token=UUID.randomUUID().toString();
         var request=batch(0,List.of(31,32),token);
-        var saved=records.recordCompletedProblems(request);
+        var saved=dayLearning.recordCompletedProblems(request);
         for (var changed:List.of(List.of(31),List.of(31,32,49),List.of(32,31),List.of(31,49)))
-            assertThatThrownBy(()->records.recordCompletedProblems(batch(0,changed,token))).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(()->records.recordCompletedProblems(batch(1,List.of(31,32),token))).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(()->dayLearning.recordCompletedProblems(batch(0,changed,token))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(batch(1,List.of(31,32),token))).isInstanceOf(BusinessException.class);
         var second=saved.get(1);
         var edited=records.update(second.id(),new StudyRecordUpdateRequest(taskId,null,null,date,BigDecimal.ONE,
                 null,null,null,second.version(),second.sequenceItemId(),49));
-        assertThatThrownBy(()->records.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
         records.delete(edited.id(),edited.version());
-        assertThatThrownBy(()->records.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
         assertThat(records.list(null,null,taskId,null)).hasSize(1);
     }
     @Test void duplicateProblemRollsBackEntireBatchAndFailedTokenCanRetry() {
         convertNumbers(List.of());
         records.create(numbered(0,49,BigDecimal.ONE,UUID.randomUUID().toString()));
         var request=batch(1,List.of(128,49),UUID.randomUUID().toString());
-        assertThatThrownBy(()->records.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(request)).isInstanceOf(BusinessException.class);
         assertThat(records.list(null,null,taskId,null)).hasSize(1);
         var valid=new com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest(request.date(),taskId,
                 List.of(128,283),request.revision(),request.clientToken());
-        assertThat(records.recordCompletedProblems(valid)).hasSize(2);
+        assertThat(dayLearning.recordCompletedProblems(valid)).hasSize(2);
         assertThat(tasks.progress(taskId).completedAmount()).isEqualByComparingTo("3");
     }
     @Test void concurrentBatchesSerializeAndStaleRevisionsCannotAppend() throws Exception {
@@ -377,7 +378,7 @@ class SequenceLearningIntegrationTest {
         var request=batch(0,List.of(31,32),UUID.randomUUID().toString());
         var gate=new CountDownLatch(1);
         try (var pool=Executors.newFixedThreadPool(2)) {
-            Callable<List<Long>> write=()->{gate.await();return records.recordCompletedProblems(request).stream().map(StudyRecordView::id).toList();};
+            Callable<List<Long>> write=()->{gate.await();return dayLearning.recordCompletedProblems(request).stream().map(StudyRecordView::id).toList();};
             var a=pool.submit(write);var b=pool.submit(write);gate.countDown();
             assertThat(a.get(20,TimeUnit.SECONDS)).isEqualTo(b.get(20,TimeUnit.SECONDS));
         }
@@ -386,19 +387,19 @@ class SequenceLearningIntegrationTest {
         var gate2=new CountDownLatch(1);
         try (var pool=Executors.newFixedThreadPool(2)) {
             var requests=List.of(left,right);
-            var futures=requests.stream().map(r->pool.submit(()->{gate2.await();try {records.recordCompletedProblems(r);return true;} catch(BusinessException e){return false;}})).toList();
+            var futures=requests.stream().map(r->pool.submit(()->{gate2.await();try {dayLearning.recordCompletedProblems(r);return true;} catch(BusinessException e){return false;}})).toList();
             gate2.countDown();
             assertThat(List.of(futures.get(0).get(20,TimeUnit.SECONDS),futures.get(1).get(20,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
         }
-        assertThatThrownBy(()->records.recordCompletedProblems(new com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest(
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(new com.kaoyan.study.learning.dto.CompletedProblemNumbersRequest(
                 date,taskId,List.of(283),request.revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         assertThat(records.list(null,null,taskId,null)).hasSize(3);
     }
     @Test void batchRejectsWrongModeInvalidNumbersAndDuplicates() {
-        assertThatThrownBy(()->records.recordCompletedProblems(batch(0,List.of(31,32),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordCompletedProblems(batch(0,List.of(31,32),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         convertNumbers(List.of());
         for (var invalid:List.of(List.<Integer>of(),List.of(0),List.of(-1),List.of(31,31)))
-            assertThatThrownBy(()->records.recordCompletedProblems(batch(0,invalid,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(()->dayLearning.recordCompletedProblems(batch(0,invalid,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         assertThat(records.list(null,null,taskId,null)).isEmpty();
     }
     @Test void batchHttpRequiresAuthenticationCsrfAndValidatesWholeList() {

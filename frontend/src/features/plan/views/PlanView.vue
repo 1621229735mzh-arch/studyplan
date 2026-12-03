@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElDatePicker, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { RouterLink } from 'vue-router'
 import { toApiError } from '@/api/http'
@@ -9,10 +9,12 @@ import { useSessionStore } from '@/stores/session'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { useCatalogStore } from '@/stores/catalog'
 import { getDayPlan, listPlanTasks, listStageGoals, removeDayPlanItem } from '../api'
-import { getWorkspace, reorderDay } from '../api/workspace'
-import { addDays, dateLabel, monthDates, moveMonth, weekDates, weekStart, type PlanViewMode, type PlanWorkspace } from '../workspace'
+import { getWorkspace, reorderDay, type WorkspaceDateRange } from '../api/workspace'
+import { addDays, dateLabel, monthDates, moveMonth, weekDates, weekStart, calendarModes, type CalendarViewMode } from '@/composables/calendar'
+import type { PlanWorkspace } from '../workspace'
 import type { DailyPlanItemView, PlanTask, StageGoal } from '../types'
 import DayScheduleEditor from '../components/DayScheduleEditor.vue'
+import DeskCalendarLeaf from '../components/DeskCalendarLeaf.vue'
 import PlanImportDialog from '../components/PlanImportDialog.vue'
 import TaskPanel from '../components/TaskPanel.vue'
 import StageGoalPanel from '../components/StageGoalPanel.vue'
@@ -22,8 +24,7 @@ const catalog = useCatalogStore()
 const offline = useOfflineSnapshotStore()
 const session = useSessionStore()
 const { online } = useOnlineStatus()
-const mode = ref<PlanViewMode>('overall')
-const modes: { key: PlanViewMode; label: string }[] = [{ key: 'overall', label: '整体' }, { key: 'month', label: '月' }, { key: 'week', label: '周' }, { key: 'day', label: '日' }]
+const mode = ref<CalendarViewMode>('overall')
 const selected = ref(todayIso())
 const subjectId = ref<number>()
 const data = ref<PlanWorkspace>({ revision: 0, months: [], entries: [], outlines: [], imports: [] })
@@ -34,6 +35,8 @@ const loading = ref(false)
 const dayLoading = ref(false)
 const writing = ref(false)
 const error = ref('')
+const editorTaskError = ref('')
+const editorTasksLoading = ref(false)
 const editorOpen = ref(false)
 const editDate = ref(todayIso())
 const editItem = ref<DailyPlanItemView | null>(null)
@@ -43,6 +46,8 @@ const library = ref<'tasks' | 'goals' | null>(null)
 let loadRequest = 0
 let dayRequest = 0
 const cells = computed(() => mode.value === 'week' ? weekDates(selected.value) : monthDates(selected.value))
+const rangeStart = computed(() => mode.value === 'week' || mode.value === 'month' ? cells.value[0] : undefined)
+const rangeEnd = computed(() => mode.value === 'week' || mode.value === 'month' ? cells.value.at(-1) : undefined)
 const entriesByDate = computed(() => {
   const result = new Map<string, typeof data.value.entries>()
   for (const entry of data.value.entries) {
@@ -62,8 +67,16 @@ const viewHeading = computed(() => mode.value === 'overall' ? '你的备考路�
   : mode.value === 'week' ? weekStart(selected.value) + ' — ' + addDays(weekStart(selected.value), 6) : dateLabel(selected.value))
 function monthLabel(month: string) { return month.slice(0, 4) + ' 年 ' + Number(month.slice(5, 7)) + ' 月' }
 function subjectName(id?: number | null) { return catalog.subjectNameOf(id) ?? offline.week?.schedule?.subjects.find(s => s.id === id)?.name ?? '未分类' }
-async function loadOfflineWeek() {
-  await offline.load()
+async function loadOfflineWeek(request: number) {
+  try { await offline.load() }
+  catch {
+    if (request === loadRequest) {
+      data.value = { revision: 0, months: [], entries: [], outlines: [], imports: [] }
+      error.value = '无法读取本机的本周计划快照，请联网重新同步。'
+    }
+    return
+  }
+  if (request !== loadRequest) return
   const cached = offline.week
   data.value = { revision: 0, months: [], entries: [], outlines: [], imports: [] }
   if (mode.value === 'week' && cached?.weekStartDate === weekStart(selected.value) && cached.schedule) {
@@ -77,25 +90,47 @@ function monthGoals(month: string) {
   return goals.value.filter(g => (!subjectId.value || g.subjectId === subjectId.value) && g.startDate && g.targetDate
     && g.startDate.slice(0, 7) <= month && g.targetDate.slice(0, 7) >= month)
 }
-async function load() {
+async function saveCurrentWeek(request: number, username: string, source: Promise<PlanWorkspace> | PlanWorkspace) {
+  const start = weekStart(todayIso())
+  const end = addDays(start, 6)
+  try {
+    const [workspace] = await Promise.all([source, catalog.load()])
+    if (request !== loadRequest || session.username !== username || !online.value || weekStart(todayIso()) !== start) return
+    await offline.save({ userName: username, week: { weekStartDate: start, version: workspace.revision, items: [],
+      schedule: { syncedAt: new Date().toISOString(), entries: workspace.entries.filter(e => e.date >= start && e.date <= end),
+        subjects: catalog.subjects.map(s => ({ id: s.id, name: s.name })) } } })
+  } catch {
+    if (request === loadRequest) ElMessage.warning('本周离线快照暂未保存')
+  }
+}
+async function load(refreshWeek = false) {
   const request = ++loadRequest
-  if (!online.value) { loading.value = false; await loadOfflineWeek(); return }
+  const username = session.username
+  if (!online.value) { loading.value = false; await loadOfflineWeek(request); return }
+  const currentMode = mode.value
+  const subject = subjectId.value
+  const start = rangeStart.value
+  const end = rangeEnd.value
+  const range: WorkspaceDateRange | undefined = start && end ? { startDate: start, endDate: end } : undefined
+  const weekStartDate = weekStart(todayIso())
+  const weekEndDate = addDays(weekStartDate, 6)
+  const coversCurrentWeek = currentMode !== 'day' && (!range || (range.startDate <= weekStartDate && range.endDate >= weekEndDate))
+  if (refreshWeek && !coversCurrentWeek && username && !subject) {
+    void saveCurrentWeek(request, username, getWorkspace(undefined, { startDate: weekStartDate, endDate: weekEndDate }))
+  }
+  if (currentMode === 'day') { loading.value = false; return }
   loading.value = true
   error.value = ''
   try {
-    const [workspace, taskList, goalList] = await Promise.all([getWorkspace(subjectId.value), listPlanTasks(), listStageGoals()])
-    if (request !== loadRequest) return
+    const [workspace, goalList] = await Promise.all([
+      range ? getWorkspace(subject, range) : getWorkspace(subject),
+      currentMode === 'overall' ? listStageGoals() : Promise.resolve([])
+    ])
+    if (request !== loadRequest || session.username !== username) return
     data.value = workspace
-    tasks.value = taskList
     goals.value = goalList
-    if (!subjectId.value && session.username) {
-      const start = weekStart(todayIso())
-      const end = addDays(start, 6)
-      try { await offline.save({ userName: session.username, week: { weekStartDate: start, version: workspace.revision, items: [],
-        schedule: { syncedAt: new Date().toISOString(), entries: workspace.entries.filter(e => e.date >= start && e.date <= end),
-          subjects: catalog.subjects.map(s => ({ id: s.id, name: s.name })) } } }) }
-      catch { ElMessage.warning('计划已读取，本周离线快照暂未保存') }
-    }
+    if (!subject && username && coversCurrentWeek && weekStart(todayIso()) === weekStartDate)
+      void saveCurrentWeek(request, username, workspace)
   } catch (caught) { if (request === loadRequest) error.value = toApiError(caught).message }
   finally { if (request === loadRequest) loading.value = false }
 }
@@ -111,8 +146,21 @@ async function loadDay() {
 function enterMonth(month: string) { selected.value = month + '-01'; mode.value = 'month' }
 function enterDay(date: string) { selected.value = date; mode.value = 'day' }
 function move(direction: number) { selected.value = mode.value === 'month' ? moveMonth(selected.value, direction) : addDays(selected.value, direction * (mode.value === 'week' ? 7 : 1)) }
-function openEditor(date = selected.value, item: DailyPlanItemView | null = null) { editDate.value = date; editItem.value = item; editorOpen.value = true }
-async function refresh() { await Promise.all([load(), loadDay()]) }
+async function loadEditorTasks() {
+  if (!online.value || editorTasksLoading.value) return
+  editorTasksLoading.value = true
+  editorTaskError.value = ''
+  try { tasks.value = await listPlanTasks() }
+  catch { editorTaskError.value = '暂时无法读取已有任务' }
+  finally { editorTasksLoading.value = false }
+}
+function openEditor(date = selected.value, item: DailyPlanItemView | null = null) {
+  editDate.value = date
+  editItem.value = item
+  editorOpen.value = true
+  if (!item) void loadEditorTasks()
+}
+async function refresh() { await Promise.all([load(true), loadDay()]) }
 async function saved(date: string) { selected.value = date; await refresh() }
 async function remove(item: DailyPlanItemView) {
   if (writing.value || !online.value) return
@@ -139,10 +187,11 @@ async function moveItem(item: DailyPlanItemView, direction: number) {
   catch (caught) { error.value = toApiError(caught).message }
   finally { writing.value = false }
 }
-watch(subjectId, () => void load())
-watch([selected, mode], () => { if (!online.value) void loadOfflineWeek(); void loadDay() })
-watch(online, () => void refresh())
-onMounted(async () => { if (online.value) await catalog.load(); await load() })
+watch([subjectId, mode, rangeStart, rangeEnd], () => void load())
+watch([selected, mode], () => void loadDay())
+onBeforeUnmount(() => { ++loadRequest; ++dayRequest })
+watch(online, connected => { if (connected) void catalog.load(); void refresh() })
+onMounted(() => { if (online.value) void catalog.load(); void load() })
 </script>
 
 <template>
@@ -152,12 +201,21 @@ onMounted(async () => { if (online.value) await catalog.load(); await load() })
       <div class="plan-actions"><ElButton class="context-export-trigger" :disabled="!online" @click="contextExportOpen = true">导出规划上下文</ElButton><ElButton :disabled="!online" @click="importOpen = true">导入外部方案</ElButton><ElButton type="primary" :disabled="!online" @click="openEditor()">＋ 添加安排</ElButton></div>
     </header>
     <div class="plan-navigation">
-      <nav aria-label="计划时间视图"><button v-for="view in modes" :key="view.key" :class="{ selected: mode === view.key }" :aria-current="mode === view.key ? 'page' : undefined" @click="mode = view.key">{{ view.label }}</button></nav>
+      <nav aria-label="计划时间视图"><button v-for="view in calendarModes" :key="view.key" :class="{ selected: mode === view.key }" :aria-current="mode === view.key ? 'page' : undefined" @click="mode = view.key">{{ view.label }}</button></nav>
       <ElSelect v-model="subjectId" clearable placeholder="全部科目" aria-label="筛选科目" class="subject-filter"><ElOption v-for="subject in filterSubjects" :key="subject.id" :label="subject.name" :value="subject.id" /></ElSelect>
     </div>
     <ElAlert v-if="error || (online && catalog.error)" :title="error || catalog.error?.message || ''" type="error" :closable="false"><ElButton text @click="if (online) catalog.load(true); refresh()">重新加载</ElButton></ElAlert>
-    <div class="plan-view-heading">
-      <div><h2>{{ viewHeading }}</h2><p v-if="mode === 'overall'">按月份展开，随时调整未来的安排。</p><p v-else-if="mode === 'month'">{{ currentMonth?.scheduledDays ?? 0 }} 天已安排 · {{ currentMonth?.taskCount ?? 0 }} 个学习任务</p><p v-else-if="mode === 'week'">这一周的日安排，集中在这里。</p><p v-else>安排与调整在这里，学习记录留在今日。</p></div>
+    <div class="plan-view-heading" :class="{ 'plan-view-heading--day': mode === 'day' }">
+      <div class="plan-view-heading__main">
+        <DeskCalendarLeaf v-if="mode === 'day'" :date="selected" />
+        <div class="plan-view-heading__copy">
+          <h2>{{ viewHeading }}</h2>
+          <p v-if="mode === 'overall'">按月份展开，随时调整未来的安排。</p>
+          <p v-else-if="mode === 'month'">{{ currentMonth?.scheduledDays ?? 0 }} 天已安排 · {{ currentMonth?.taskCount ?? 0 }} 个学习任务</p>
+          <p v-else-if="mode === 'week'">这一周的日安排，集中在这里。</p>
+          <p v-else>安排与调整在这里，学习记录留在今日。</p>
+        </div>
+      </div>
       <div v-if="mode !== 'overall'" class="date-navigation"><ElButton aria-label="上一个时间段" :disabled="writing" @click="move(-1)">‹</ElButton><ElDatePicker :model-value="selected" :type="mode === 'month' ? 'month' : 'date'" value-format="YYYY-MM-DD" :clearable="false" :editable="false" :disabled="writing" @update:model-value="value => { if (typeof value === 'string') selected = value }" /><ElButton aria-label="下一个时间段" :disabled="writing" @click="move(1)">›</ElButton></div>
     </div>
     <p v-if="data.entries.some(e => e.activityMode === 'CONTINUED_STUDY')" class="section-note">学习接续内容按参考日期展示，实际执行内容随完成进度延后，可在今日查看。</p>
@@ -207,13 +265,14 @@ onMounted(async () => { if (online.value) await catalog.load(); await load() })
 <p class="day-footnote">完成量来自学习记录。<RouterLink to="/">前往今日记录进度 ↗</RouterLink></p>
     </template>
     <footer class="plan-footer"><span>按日安排，逐层看清全貌</span><div><ElButton text @click="library = 'tasks'">任务库</ElButton><ElButton text @click="library = 'goals'">阶段目标</ElButton><ElButton text :disabled="loading" @click="refresh">刷新</ElButton></div></footer>
-    <DayScheduleEditor v-model="editorOpen" :date="editDate" :item="editItem" :tasks="tasks" @saved="saved" />
+    <DayScheduleEditor v-model="editorOpen" :date="editDate" :item="editItem" :tasks="tasks"
+      :tasks-loading="editorTasksLoading" :tasks-error="editorTaskError" @retry-tasks="loadEditorTasks" @saved="saved" />
     <PlanImportDialog v-model="importOpen" @imported="refresh" />
     <PlanningContextExportDialog v-model="contextExportOpen" />
     <ElDialog :model-value="library !== null" :title="library === 'tasks' ? '任务库' : '阶段目标'" width="min(1100px, calc(100vw - 24px))" @update:model-value="library = null" @closed="refresh"><TaskPanel v-if="library === 'tasks'" /><StageGoalPanel v-if="library === 'goals'" /></ElDialog>
   </div>
 </template>
-<style scoped src="../workspace.css"></style>
+<style scoped src="@/styles/calendar-workspace.css"></style>
 <style scoped>
 .plan-actions { flex-wrap: wrap; }
 @media (max-width: 600px) {

@@ -2,6 +2,7 @@ package com.kaoyan.study.review;
 
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.learning.dto.*;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.PlanImportRequest;
 import com.kaoyan.study.plan.service.*;
@@ -30,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 
-@SpringBootTest(properties={"app.preset-account.username=fsrs-test","app.preset-account.password=test-only-password",
+@SpringBootTest(properties={"app.preset-account.username=kaoyan","app.preset-account.password=test-only-password",
         "app.review.automatic-reconciliation-enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
@@ -41,6 +42,7 @@ class AutoReviewIntegrationTest {
     @Autowired ReviewService reviews;
     @Autowired ReviewMapper mapper;
     @Autowired ReviewWorkspaceService workspace;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired PlanImportService imports;
     @Autowired TaskService tasks;
@@ -89,7 +91,7 @@ class AutoReviewIntegrationTest {
     Book book() { return automatic.books().stream().filter(b->b.streamId().equals(stream)).findFirst().orElseThrow(); }
     void enable() { automatic.setPolicy(stream,new PolicyRequest(true,book().version())); }
     DayProgressRequest learning(Long id,LocalDate date,int percent) {
-        var snapshot=records.dayTasks(date).stream().filter(t->t.id().equals(id)).findFirst().orElseThrow();
+        var snapshot=dayLearning.dayTasks(date).stream().filter(t->t.id().equals(id)).findFirst().orElseThrow();
         return new DayProgressRequest(date,id,percent,null,snapshot.revision(),UUID.randomUUID().toString());
     }
     ReviewItem item() { return mapper.findItemByTaskId(first); }
@@ -98,11 +100,11 @@ class AutoReviewIntegrationTest {
     }
 
     @Test void optInRequiresFullSegmentAndUsesActualCompletionDateWithIndependentBooks() {
-        enable(); records.recordDayProgress(learning(first,start,40));
+        enable(); dayLearning.recordDayProgress(learning(first,start,40));
         assertThat(item()).isNull();
-        records.recordDayProgress(learning(other,start,100));
+        dayLearning.recordDayProgress(learning(other,start,100));
         assertThat(mapper.findItemByTaskId(other)).isNull();
-        records.recordDayProgress(learning(first,start.plusDays(3),100));
+        dayLearning.recordDayProgress(learning(first,start.plusDays(3),100));
         assertThat(item().getScheduledDate()).isEqualTo(start.plusDays(4));
         assertThat(auto.state(item().getId()).completedOn()).isEqualTo(start.plusDays(3));
         assertThat(auto.state(item().getId()).stability()).isNull();
@@ -113,7 +115,7 @@ class AutoReviewIntegrationTest {
         });
     }
     @Test void backfillKeepsOverdueDatesAndEnablingTwiceDoesNotCreateFacts() {
-        records.recordDayProgress(learning(first,start,100)); assertThat(item()).isNull();
+        dayLearning.recordDayProgress(learning(first,start,100)); assertThat(item()).isNull();
         enable(); Long id=item().getId();
         automatic.setPolicy(stream,new PolicyRequest(true,book().version())); automatic.reconcile(stream);
         assertThat(item().getId()).isEqualTo(id); assertThat(item().getScheduledDate()).isEqualTo(start.plusDays(1));
@@ -121,7 +123,7 @@ class AutoReviewIntegrationTest {
         assertThat(records.list(null,null,first,null)).hasSize(1);
     }
     @Test void feedbackCreatesNextScheduledRoundFromRealReviewDateAndRetryDoesNotAdvanceMemory() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         LocalDate actual=start.plusDays(5); var request=feedback(actual,MasteryResult.MASTERED);
         var response=reviews.recordReview(request);
         assertThat(response.nextReviewDate()).isEqualTo(actual.plusDays(3));
@@ -137,7 +139,7 @@ class AutoReviewIntegrationTest {
         assertThat(records.list(null,null,first,null)).hasSize(1);
     }
     @Test void partialProgressDoesNotUpdateMemoryAndFullFeedbackHandlesDayRouteReplay() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var date=start.plusDays(1); var id=item().getId();
         var partial=new ReviewDayProgressRequest(id,date,40,null,item().getVersion(),null,UUID.randomUUID().toString());
         reviews.recordDayProgress(partial); assertThat(auto.state(id).repetitions()).isZero();
@@ -150,20 +152,20 @@ class AutoReviewIntegrationTest {
         assertThat(auto.state(id).repetitions()).isEqualTo(1);
     }
     @Test void deletingSourceSuspendsNextDateAndKeepsReviewHistoryThenRecompletionRestoresIdentity() {
-        enable(); var record=records.recordDayProgress(learning(first,start,100));
+        enable(); var record=dayLearning.recordDayProgress(learning(first,start,100));
         reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         Long id=item().getId(); records.delete(record.id(),record.version());
         assertThat(item().getScheduledDate()).isNull(); assertThat(auto.state(id).sourceValid()).isFalse();
         assertThat(reviews.records(id)).hasSize(1);
         assertThatThrownBy(()->workspace.schedule(new ReviewScheduleRequest(id,studyDay.today(),item().getVersion())))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("来源");
-        records.recordDayProgress(learning(first,start.plusDays(8),100));
+        dayLearning.recordDayProgress(learning(first,start.plusDays(8),100));
         assertThat(item().getId()).isEqualTo(id); assertThat(auto.state(id).sourceValid()).isTrue();
         assertThat(item().getScheduledDate()).isEqualTo(start.plusDays(9));
         assertThat(reviews.records(id)).hasSize(1);
     }
     @Test void pausedBooksAndRemovedIndividualDatesStayPausedAcrossReconciliation() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var id=item().getId();
         workspace.schedule(new ReviewScheduleRequest(id,null,item().getVersion())); automatic.reconcile(stream);
         assertThat(item().getScheduledDate()).isNull(); assertThat(auto.state(id).paused()).isTrue();
@@ -173,21 +175,21 @@ class AutoReviewIntegrationTest {
         enable(); assertThat(item().getScheduledDate()).isEqualTo(studyDay.today());
     }
     @Test void manualAndArchivedItemsAreNotConvertedOrRevived() {
-        records.recordDayProgress(learning(first,start,100));
+        dayLearning.recordDayProgress(learning(first,start,100));
         reviews.addToReview(new ReviewItemCreateRequest(first,null,null,null));
         var manual=item(); enable();
         assertThat(auto.state(manual.getId())).isNull(); assertThat(item().getVersion()).isEqualTo(manual.getVersion());
-        records.recordDayProgress(learning(second,start.plusDays(1),100));
+        dayLearning.recordDayProgress(learning(second,start.plusDays(1),100));
         var managed=mapper.findItemByTaskId(second);
         reviews.archive(managed.getId(),managed.getVersion()); automatic.reconcile(stream);
         assertThat(reviews.get(managed.getId()).getStatus()).isEqualTo(ReviewStatus.ARCHIVED);
     }
     @Test void futureLearningDoesNotBecomeEligibleBeforeCutoffAndReconciliationUsesStudyDay() {
-        enable(); records.recordDayProgress(learning(first,studyDay.today().plusDays(1),100));
+        enable(); dayLearning.recordDayProgress(learning(first,studyDay.today().plusDays(1),100));
         automatic.reconcile(stream); assertThat(item()).isNull();
     }
     @Test void stalePoliciesAndDatesAndDuplicateDayFeedbackAreRejected() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         assertThatThrownBy(()->automatic.setPolicy(stream,new PolicyRequest(false,0L))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->reviews.recordReview(feedback(start,MasteryResult.MASTERED))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->reviews.recordReview(feedback(studyDay.today().plusDays(1),MasteryResult.MASTERED))).isInstanceOf(BusinessException.class);
@@ -196,7 +198,7 @@ class AutoReviewIntegrationTest {
         assertThat(auto.state(item().getId()).repetitions()).isEqualTo(1);
     }
     @Test void staleFeedbackCannotOverwriteManualReschedulingAndArchivedFeedbackCannotAdvance() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var stale=feedback(start.plusDays(1),MasteryResult.MASTERED);
         workspace.schedule(new ReviewScheduleRequest(item().getId(),studyDay.today(),item().getVersion()));
         assertThatThrownBy(()->reviews.recordReview(stale)).isInstanceOf(BusinessException.class).hasMessageContaining("已变化");
@@ -216,8 +218,8 @@ class AutoReviewIntegrationTest {
                 .contentType("application/json").content("{\"enabled\":true,\"version\":0}")).andExpect(status().isOk());
     }
     @Test void todaySelectsOverdueFirstWithoutMovingDatesAndCompletionOffersOptionalNext() {
-        enable(); records.recordDayProgress(learning(first,start,100));
-        records.recordDayProgress(learning(second,start.plusDays(1),100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
+        dayLearning.recordDayProgress(learning(second,start.plusDays(1),100));
         var next=mapper.findItemByTaskId(second);var day=studyDay.today();
         workspace.schedule(new ReviewScheduleRequest(next.getId(),day,next.getVersion()));
         var original=item();
@@ -252,8 +254,8 @@ class AutoReviewIntegrationTest {
         assertThat(records.list(null,null,second,null)).hasSize(1);
     }
     @Test void queuePinsTodaysPartialBeforeOtherOverdueAndExcludesFuturePausedAndInvalidSources() {
-        enable(); var original=records.recordDayProgress(learning(first,start,100));
-        records.recordDayProgress(learning(second,start.plusDays(1),100));
+        enable(); var original=dayLearning.recordDayProgress(learning(first,start,100));
+        dayLearning.recordDayProgress(learning(second,start.plusDays(1),100));
         var day=studyDay.today();
         workspace.schedule(new ReviewScheduleRequest(item().getId(),day,item().getVersion()));
         reviews.recordDayProgress(new ReviewDayProgressRequest(item().getId(),day,30,null,item().getVersion(),null,UUID.randomUUID().toString()));
@@ -269,13 +271,13 @@ class AutoReviewIntegrationTest {
         assertThat(reviews.records(item().getId())).hasSize(1);
     }
     @Test void overduePriorityUsesRelativeLatenessAndManualItemsKeepExactDates() {
-        enable(); records.recordDayProgress(learning(first,start,100));
-        records.recordDayProgress(learning(second,start.plusDays(1),100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
+        dayLearning.recordDayProgress(learning(second,start.plusDays(1),100));
         jdbc.update("UPDATE review_item SET interval_days=100 WHERE id=?",item().getId());
         assertThat(automatic.dayQueue(studyDay.today()).stream().filter(q->q.automaticReview().streamId().equals(stream)))
                 .singleElement().satisfies(q->assertThat(q.task().id()).isEqualTo(mapper.findItemByTaskId(second).getId()));
         assertThat(reviews.todayTasks(studyDay.today().minusDays(1)).stream().filter(q->q.task().id().equals(item().getId()))).isEmpty();
-        records.recordDayProgress(learning(other,start,100));
+        dayLearning.recordDayProgress(learning(other,start,100));
         var manual=reviews.addToReview(new ReviewItemCreateRequest(other,null,null,null));
         workspace.schedule(new ReviewScheduleRequest(manual.getId(),start.plusDays(1),manual.getVersion()));
         manual=reviews.get(manual.getId());
@@ -289,7 +291,7 @@ class AutoReviewIntegrationTest {
         var req=learning(first,start,100); var latch=new CountDownLatch(1);
         try(var pool=Executors.newFixedThreadPool(2)) {
             var a=pool.submit(()->{latch.await(); automatic.setPolicy(stream,new PolicyRequest(true,0L)); return true;});
-            var b=pool.submit(()->{latch.await(); records.recordDayProgress(req); return true;});
+            var b=pool.submit(()->{latch.await(); dayLearning.recordDayProgress(req); return true;});
             latch.countDown(); assertThat(a.get(20,TimeUnit.SECONDS)).isTrue(); assertThat(b.get(20,TimeUnit.SECONDS)).isTrue();
         }
         assertThat(automatic.segments().stream().filter(s->s.streamId().equals(stream))).hasSize(1);
@@ -300,7 +302,7 @@ class AutoReviewIntegrationTest {
         return new ReviewFeedbackCorrection.Request(record,item().getVersion(),result,UUID.randomUUID().toString());
     }
     @Test void correctionReplaysRealHistoryWithoutIncreasingCountsAndIsIdempotent() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         reviews.recordReview(feedback(start.plusDays(1),MasteryResult.VAGUE));
         var original=reviews.recordReview(feedback(start.plusDays(6),MasteryResult.MASTERED));
         var firstMemory=FsrsScheduler.review(null,0,MasteryResult.VAGUE).memory();
@@ -323,7 +325,7 @@ class AutoReviewIntegrationTest {
                 .isInstanceOf(BusinessException.class).hasMessageContaining("变化");
     }
     @Test void correctionDoesNotResumePausedOrArchivedItemsAndReplacesManualDate() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var original=reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         workspace.schedule(new ReviewScheduleRequest(item().getId(),start.plusDays(15),item().getVersion()));
         assertThat(item().getDateSource()).isEqualTo("MANUAL");
@@ -341,7 +343,7 @@ class AutoReviewIntegrationTest {
         assertThat(auto.state(item().getId()).repetitions()).isEqualTo(1);
     }
     @Test void laterPartialProgressBlocksCorrectionAndOlderFeedbackCannotBeEdited() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var original=reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         var latest=reviews.recordReview(feedback(start.plusDays(4),MasteryResult.VAGUE));
         assertThatThrownBy(()->feedbackCorrections.correct(item().getId(),correction(original.id(),MasteryResult.FORGOT)))
@@ -354,7 +356,7 @@ class AutoReviewIntegrationTest {
         assertThat(auto.state(item().getId()).repetitions()).isEqualTo(2);
     }
     @Test void queueExplainsPartialPriorityAndManualDatesWithoutChangingSchedule() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         workspace.schedule(new ReviewScheduleRequest(item().getId(),studyDay.today(),item().getVersion()));
         reviews.recordDayProgress(new ReviewDayProgressRequest(item().getId(),studyDay.today(),35,null,item().getVersion(),null,UUID.randomUUID().toString()));
         var selected=automatic.dayQueue(studyDay.today()).stream().filter(q->q.task().id().equals(item().getId())).findFirst().orElseThrow();
@@ -364,7 +366,7 @@ class AutoReviewIntegrationTest {
         assertThat(auto.state(item().getId()).repetitions()).isZero();
     }
     @Test void correctionRoutesRequireAuthenticationCsrfAndValidatedPayload() throws Exception {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var path="/api/review/items/"+item().getId()+"/latest-feedback";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(post(path+"/correct").with(user("fsrs-test")).contentType("application/json").content("{}"))
@@ -383,7 +385,7 @@ class AutoReviewIntegrationTest {
 
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void concurrentCorrectionsFromSameVersionHaveExactlyOneWinner() throws Exception {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var original=reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         var aRequest=correction(original.id(),MasteryResult.FORGOT);
         var bRequest=correction(original.id(),MasteryResult.VAGUE);
@@ -398,7 +400,7 @@ class AutoReviewIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM review_feedback_correction WHERE review_item_id=?",Integer.class,item().getId())).isEqualTo(1);
     }
     @Test void invalidSourceCanBeCorrectedWithoutRestoringItsSchedule() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var original=reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         var source=records.list(null,null,first,null).getFirst();
         records.delete(source.id(),source.version());
@@ -409,7 +411,7 @@ class AutoReviewIntegrationTest {
         assertThat(item().getScheduledDate()).isNull();
     }
     @Test void manualFeedbackCorrectionUsesCurrentConfiguredIntervalsWithoutMakingAnArrangement() {
-        records.recordDayProgress(learning(first,start,100));
+        dayLearning.recordDayProgress(learning(first,start,100));
         var manual=reviews.addToReview(new ReviewItemCreateRequest(first,null,null,null,null));
         var original=reviews.recordReview(new ReviewRecordCreateRequest(manual.getId(),start.plusDays(1),MasteryResult.MASTERED,null,null,start.plusDays(10),UUID.randomUUID().toString(),manual.getVersion()));
         var current=mapper.findItemById(manual.getId());
@@ -426,10 +428,10 @@ class AutoReviewIntegrationTest {
     }
 
     @Test void correctionCannotScheduleBeforeRecompletedSource() {
-        enable(); records.recordDayProgress(learning(first,start,100));
+        enable(); dayLearning.recordDayProgress(learning(first,start,100));
         var original=reviews.recordReview(feedback(start.plusDays(1),MasteryResult.MASTERED));
         var source=records.list(null,null,first,null).getFirst(); records.delete(source.id(),source.version());
-        records.recordDayProgress(learning(first,start.plusDays(10),100));
+        dayLearning.recordDayProgress(learning(first,start.plusDays(10),100));
         feedbackCorrections.correct(item().getId(),correction(original.id(),MasteryResult.FORGOT));
         assertThat(item().getScheduledDate()).isEqualTo(start.plusDays(11));
         assertThat(item().getDateSource()).isEqualTo("SOURCE");

@@ -339,6 +339,37 @@ describe('时间型学习与复盘', () => {
    await flushPromises(); await button(w,'保存').trigger('click'); await flushPromises()
   expect(mocks.learning.mock.calls[0][2]).toMatchObject({completionPercent:0,durationMinutes:null,actualAmount:null})
  })
+ it.each([['微机原理', 'TIMED_STUDY'], ['数据库', 'RECAP'], ['数据挖掘', 'TIMED_STUDY'], ['计算机网络', 'RECAP']] as const)(
+  '%s 的 %s 有完成、剩余和预计剩余，单记用时不增加完成量', async (subject, mode) => {
+   const data = fixture()
+   data.sections![0].name = subject
+   Object.assign(data.sections![0].tasks[0], {
+    completionPercent: 0, estimatedMinutes: 70, remainingMinutes: 70,
+    title: '期末复习内容', unitName: '题', activity: { mode, description: null, flexibleMinutes: 0 }
+   })
+   const partial = structuredClone(data)
+   partial.sections![0].tasks[0].remainingMinutes = 47
+   const completed = structuredClone(data)
+   Object.assign(completed.sections![0].tasks[0], { completionPercent: 100, remainingMinutes: 0 })
+   mocks.fetch.mockResolvedValueOnce(data).mockResolvedValueOnce(partial).mockResolvedValueOnce(completed)
+   const w = await page()
+   expect(w.get('.task-estimate').text()).toBe('预计剩余 1 小时 10 分钟')
+   await button(w, '剩余').trigger('click'); await flushPromises()
+   expect(w.text()).toContain('保存后可继续本项')
+   expect(w.findAll('input[type="datetime-local"]')).toHaveLength(2)
+   await button(w, '手填分钟').trigger('click')
+   w.findComponent(LearningDurationInput).vm.$emit('update:modelValue', 23); await flushPromises()
+   await button(w, '保存').trigger('click'); await flushPromises()
+   expect(mocks.learning.mock.calls[0][2]).toMatchObject({ completionPercent: 0, durationMinutes: 23, actualAmount: null })
+   expect(w.get('.task-estimate').text()).toBe('预计剩余 47 分钟')
+   await button(w, '完成').trigger('click'); await flushPromises()
+   expect(w.text()).toContain('完成卡片所列的学习范围后再保存')
+   expect(w.findComponent(LearningDurationInput).props('modelValue')).toBeNull()
+   await button(w, '保存').trigger('click'); await flushPromises()
+   expect(mocks.learning.mock.calls[1][2]).toMatchObject({ completionPercent: 100, durationMinutes: null, actualAmount: null })
+   expect(w.find('.task-estimate').exists()).toBe(false)
+  }
+ )
 })
 
 describe('每日完成确认',()=>{

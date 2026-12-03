@@ -18,6 +18,7 @@
         <result property="content" column="content"/>
         <result property="note" column="note"/>
         <result property="clientToken" column="client_token"/>
+        <result property="submissionSignature" column="submission_signature"/>
         <result property="version" column="version"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
@@ -78,6 +79,15 @@
         ORDER BY r.record_date DESC, r.id DESC
     </select>
 
+    <select id="dayActivities" resultType="com.kaoyan.study.learning.mapper.StudyRecordMapper$DayActivity">
+        SELECT task_id, MAX(deleted_at IS NULL AND activity_completed=TRUE) AS completed,
+               CONCAT(COUNT(*),':',COALESCE(MAX(id),0),':',COALESCE(SUM(version),0)) AS history
+        FROM study_record
+        WHERE record_date=#{date} AND task_id IN
+        <foreach collection="taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY task_id
+    </select>
+
     <select id="findView" resultMap="studyRecordViewMap">
         SELECT <include refid="viewColumns"/>
         <include refid="viewJoins"/>
@@ -86,31 +96,25 @@
 
     <select id="findById" resultMap="studyRecordResultMap" flushCache="true" useCache="false">
         SELECT id, review_amount, continuation_delta, activity_completed, sequence_item_id, task_id, subject_id, unit_id, record_date, amount, duration_minutes,
-               content, note, client_token, version, created_at, updated_at, deleted_at
+               content, note, client_token, submission_signature, version, created_at, updated_at, deleted_at
         FROM study_record
         WHERE id = #{id} AND deleted_at IS NULL
     </select>
 
-    <!-- 重复提交防重：同一 client_token 只保留一条记录 -->
+    <!-- 删除后令牌仍被唯一键占用；返回删除标记，由业务层拒绝重放。 -->
     <select id="findByClientToken" resultMap="studyRecordResultMap" flushCache="true" useCache="false">
         SELECT id, review_amount, continuation_delta, activity_completed, sequence_item_id, task_id, subject_id, unit_id, record_date, amount, duration_minutes,
-               content, note, client_token, version, created_at, updated_at, deleted_at
+               content, note, client_token, submission_signature, version, created_at, updated_at, deleted_at
         FROM study_record
-        WHERE client_token = #{clientToken} AND deleted_at IS NULL
-    </select>
-
-    <select id="findByClientTokenIncludingDeleted" resultMap="studyRecordResultMap" flushCache="true" useCache="false">
-        SELECT id, review_amount, continuation_delta, activity_completed, sequence_item_id, task_id, subject_id, unit_id, record_date, amount, duration_minutes,
-               content, note, client_token, version, created_at, updated_at, deleted_at
-        FROM study_record WHERE client_token = #{clientToken}
+        WHERE client_token = #{clientToken}
     </select>
 
     <insert id="insert" parameterType="com.kaoyan.study.learning.entity.StudyRecord"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO study_record (task_id, subject_id, unit_id, record_date, amount, duration_minutes,
-                                  content, note, client_token, version, sequence_item_id, activity_completed, continuation_delta, review_amount)
+                                  content, note, client_token, submission_signature, version, sequence_item_id, activity_completed, continuation_delta, review_amount)
         VALUES (#{taskId}, #{subjectId}, #{unitId}, #{recordDate}, #{amount}, #{durationMinutes},
-                #{content}, #{note}, #{clientToken}, 0, #{sequenceItemId}, #{activityCompleted}, #{continuationDelta}, #{reviewAmount})
+                #{content}, #{note}, #{clientToken}, #{submissionSignature}, 0, #{sequenceItemId}, #{activityCompleted}, #{continuationDelta}, #{reviewAmount})
     </insert>
 
     <update id="update" parameterType="com.kaoyan.study.learning.entity.StudyRecord">

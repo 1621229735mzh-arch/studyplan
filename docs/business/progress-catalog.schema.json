@@ -17,7 +17,7 @@
       "properties": {
         "key": { "$ref": "#/$defs/key" },
         "progressMode": { "enum": ["QUANTITY", "CONTENT_PERCENT"] },
-        "direction": { "enum": ["MATH", "ENGLISH", "POLITICS", "CS408"] },
+        "direction": { "enum": ["MATH", "ENGLISH", "POLITICS", "CS408", "ACADEMIC"] },
         "branch": { "type": "string", "minLength": 1, "maxLength": 100 },
         "title": { "type": "string", "minLength": 1, "maxLength": 200 },
         "subjectId": { "type": "integer", "minimum": 1 },

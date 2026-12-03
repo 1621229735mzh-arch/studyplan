@@ -7,6 +7,7 @@ import PeriodFilter from '@/components/PeriodFilter.vue'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { listPlanTasks } from '@/features/plan/api'
 import type { PlanTask } from '@/features/plan/types'
+import { isAcademicSubject } from '@/features/settings/academicSubjects'
 import { useCatalogStore } from '@/stores/catalog'
 import { createLearningRecord, deleteLearningRecord, getRecordArchive, updateLearningRecord } from '../api'
 import RecordEditorForm from '../components/RecordEditorForm.vue'
@@ -18,12 +19,20 @@ import type { LearningRecord, LearningRecordFormSubmission, LearningRecordTaskOp
 const catalog = useCatalogStore()
 const { online } = useOnlineStatus()
 const filters = reactive({ from: '', to: '', taskId: null as number | null, subjectId: null as number | null })
+const academicOnly = ref(false)
+const academicSubjects = computed(() => catalog.subjects.filter(isAcademicSubject))
+const academicSubjectIds = computed(() => academicSubjects.value.map(subject => subject.id))
+const filterSubjects = computed(() => academicOnly.value ? academicSubjects.value : catalog.subjects)
 const archive = ref<RecordArchive | null>(null)
 const planTasks = ref<PlanTask[]>([])
+const filterTasks = computed(() => academicOnly.value
+  ? planTasks.value.filter(task => academicSubjectIds.value.includes(task.subjectId))
+  : planTasks.value)
 const loading = ref(false)
 const submitting = ref(false)
 const error = ref('')
 const taskError = ref('')
+const tasksLoading = ref(false)
 const createVisible = ref(false)
 const editVisible = ref(false)
 const editing = ref<LearningRecord | null>(null)
@@ -45,26 +54,43 @@ async function loadRecords() {
   error.value = ''
   loading.value = false
   if (!online.value) return
+  const subjectIds = academicOnly.value ? academicSubjectIds.value : undefined
+  if (subjectIds?.length === 0) return
   loading.value = true
   try {
-    const response = await getRecordArchive({ from: filters.from || undefined, to: filters.to || undefined, taskId: filters.taskId ?? undefined, subjectId: filters.subjectId ?? undefined })
+    const response = await getRecordArchive({
+      from: filters.from || undefined,
+      to: filters.to || undefined,
+      taskId: filters.taskId ?? undefined,
+      subjectId: filters.subjectId ?? undefined,
+      ...(subjectIds && { subjectIds })
+    })
     if (id === request) archive.value = response
   } catch (caught) { if (id === request) error.value = toApiError(caught).message }
   finally { if (id === request) loading.value = false }
 }
 async function loadTasks() {
-  if (!online.value) return
+  if (!online.value || tasksLoading.value) return
+  tasksLoading.value = true
   taskError.value = ''
-  await catalog.load()
   try { planTasks.value = await listPlanTasks() }
   catch { taskError.value = '任务列表暂时无法读取，请重试；已填写的内容会保留。' }
+  finally { tasksLoading.value = false }
 }
 function changeRange(range: { from: string; to: string }) { Object.assign(filters, range); void loadRecords() }
+function changeScope(academic: boolean) {
+  if (academicOnly.value === academic) return
+  academicOnly.value = academic
+  filters.subjectId = null
+  filters.taskId = null
+  void loadRecords()
+}
 async function openCreate() { createVisible.value = true; await loadTasks() }
 async function openEdit(record: LearningRecord) {
   if (!online.value || submitting.value) return
   editing.value = record
   editVisible.value = true
+  void loadTasks()
   await nextTick()
   editForm.value?.fillFrom({ sequenceItemId: record.sequenceItemId ?? null, recordDate: record.recordDate, taskId: record.taskId ?? null, subjectId: record.subjectId ?? null, unitId: record.unitId ?? null, amount: record.reviewAmount ?? record.amount ?? null, durationMinutes: record.durationMinutes ?? null, content: record.content ?? '', note: record.note ?? '' })
 }
@@ -78,7 +104,10 @@ async function save(payload: LearningRecordFormSubmission, edit = false) {
     else await createLearningRecord({ ...model, clientToken: payload.clientToken })
     if (edit) editVisible.value = false
     else { createForm.value?.reset(); createVisible.value = false }
-    const outside = (filters.from && (payload.model.recordDate < filters.from || payload.model.recordDate > filters.to)) || (filters.subjectId && filters.subjectId !== payload.model.subjectId) || (filters.taskId && filters.taskId !== payload.model.taskId)
+    const outside = (filters.from && (payload.model.recordDate < filters.from || payload.model.recordDate > filters.to))
+      || (academicOnly.value && !academicSubjects.value.some(subject => subject.id === model.subjectId))
+      || (filters.subjectId && filters.subjectId !== model.subjectId)
+      || (filters.taskId && filters.taskId !== model.taskId)
     ElMessage.success(outside ? '已保存；该记录不在当前筛选范围内，可切换日期或清除筛选查看。' : '记录已保存，进度已更新')
     await loadRecords()
   } catch (caught) {
@@ -95,8 +124,15 @@ async function remove(record: LearningRecord) {
   catch (caught) { error.value = toApiError(caught).message }
   finally { submitting.value = false }
 }
-watch(online, () => { void loadRecords(); if (online.value) void loadTasks() })
-onMounted(() => { void loadTasks(); void loadRecords() })
+watch(online, connected => {
+  if (connected) {
+    void catalog.load()
+    if (filters.taskId || createVisible.value || editVisible.value) void loadTasks()
+  }
+  void loadRecords()
+})
+watch(academicSubjectIds, () => { if (academicOnly.value) void loadRecords() })
+onMounted(() => { if (online.value) void catalog.load(); void loadRecords() })
 onBeforeUnmount(() => { request++ })
 </script>
 
@@ -107,17 +143,21 @@ onBeforeUnmount(() => { request++ })
       <div class="workspace-actions"><RouterLink to="/">去今日学习 ↗</RouterLink><ElButton type="primary" :disabled="!online || submitting" @click="openCreate">＋ 补记学习</ElButton></div>
     </header>
     <div class="workspace-toolbar">
+      <div class="record-scopes" role="group" aria-label="记录范围">
+        <ElButton :type="academicOnly ? 'default' : 'primary'" :aria-pressed="!academicOnly" :disabled="!online" @click="changeScope(false)">全部记录</ElButton>
+        <ElButton :type="academicOnly ? 'primary' : 'default'" :aria-pressed="academicOnly" :disabled="!online" @click="changeScope(true)">学科</ElButton>
+      </div>
       <PeriodFilter allow-all initial-period="all" :disabled="!online" @change="changeRange" />
       <div class="workspace-filters">
-        <ElSelect :model-value="filters.subjectId ?? undefined" @update:model-value="value => { filters.subjectId = typeof value === 'number' ? value : null }" clearable placeholder="全部科目" aria-label="筛选科目" :disabled="!online" @change="loadRecords"><ElOption v-for="subject in catalog.subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></ElSelect>
-        <ElSelect :model-value="filters.taskId ?? undefined" @update:model-value="value => { filters.taskId = typeof value === 'number' ? value : null }" clearable filterable placeholder="全部任务" aria-label="筛选任务" :disabled="!online" @change="loadRecords"><ElOption v-for="task in planTasks" :key="task.id" :label="task.title" :value="task.id" /></ElSelect>
+        <ElSelect :model-value="filters.subjectId ?? undefined" @update:model-value="value => { filters.subjectId = typeof value === 'number' ? value : null }" clearable :placeholder="academicOnly ? '期末四科' : '全部科目'" aria-label="筛选科目" :disabled="!online" @change="loadRecords"><ElOption v-for="subject in filterSubjects" :key="subject.id" :label="subject.name" :value="subject.id" /></ElSelect>
+        <ElSelect :model-value="filters.taskId ?? undefined" @update:model-value="value => { filters.taskId = typeof value === 'number' ? value : null }" clearable filterable placeholder="全部任务" aria-label="筛选任务" :disabled="!online" :loading="tasksLoading" @visible-change="open => { if (open) void loadTasks() }" @change="loadRecords"><ElOption v-for="task in filterTasks" :key="task.id" :label="task.title" :value="task.id" /></ElSelect>
       </div>
     </div>
     <ElAlert v-if="error" :title="error" type="error" :closable="false"><ElButton text @click="loadRecords">重新加载</ElButton></ElAlert>
     <ElAlert v-if="taskError || catalog.error" :title="taskError || catalog.error?.message || ''" type="warning" :closable="false"><ElButton text @click="loadTasks">重试</ElButton></ElAlert>
     <div class="section-heading"><div><h2>月份足迹</h2><p>{{ rangeLabel }}</p></div><span v-if="archive && !loading && !error && online" class="workspace-note">{{ archive.stats.learningDays }} 天 · {{ archive.stats.recordCount }} 次学习<template v-if="archive.stats.reviewRecordCount"> · {{ archive.stats.reviewRecordCount }} 次复习记录</template></span></div>
     <div v-if="!online" class="workspace-empty"><h3>联网后查看完整记录</h3><p>离线时可以查看已同步的今日、本周计划和进度概览。</p><RouterLink to="/progress">查看进度快照 ↗</RouterLink></div>
-    <div v-else-if="loading" class="workspace-loading" role="status">正在整理学习记录…</div>
+    <div v-else-if="loading || (academicOnly && catalog.loading)" class="workspace-loading" role="status">正在整理学习记录…</div>
     <template v-else-if="archive?.months.length">
       <ConstellationHeatmap :months="archive.months" />
       <RecordArchiveTree :months="archive.months" :readonly="submitting || !online" @edit="openEdit" @delete="remove" @classify="classifying = $event" />
@@ -136,3 +176,14 @@ onBeforeUnmount(() => { request++ })
   </div>
 </template>
 <style scoped src="@/styles/retrospective.css"></style>
+<style scoped>
+.record-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.record-scopes :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+</style>

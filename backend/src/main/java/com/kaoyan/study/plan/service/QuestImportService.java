@@ -1,5 +1,6 @@
 package com.kaoyan.study.plan.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.plan.dto.*;
 import com.kaoyan.study.plan.mapper.WorkspaceMapper;
@@ -39,7 +40,7 @@ public class QuestImportService {
     public Preview preview(String document) {
         var plan=imports.preview(document);
         var result=new Preview(UUID.randomUUID().toString(),clock.instant().plusSeconds(1800),plan,tasks.mainTasks(),reviews.mainReviews());
-        pending.put(username(),new Pending(PlanImportService.digest(document),result));
+        pending.put(username(),new Pending(TextDigest.sha256(document),result));
         return result;
     }
 
@@ -49,7 +50,7 @@ public class QuestImportService {
         var saved=pending.get(username());
         if (saved==null || !saved.preview().previewToken().equals(request.previewToken())
                 || !saved.preview().expiresAt().isAfter(clock.instant())
-                || !saved.documentHash().equals(PlanImportService.digest(request.document()))) throw stale();
+                || !saved.documentHash().equals(TextDigest.sha256(request.document()))) throw stale();
         tasks.lock();
         reviews.lock();
         var preview=saved.preview();

@@ -14,8 +14,9 @@ import type {
   RecordArchive
 } from '../types'
 
-export function getRecordArchive(query: LearningRecordQuery = {}): Promise<RecordArchive> {
-  return get<RecordArchive>('/learning/archive', { params: cleanParams({ ...query }) })
+export function getRecordArchive(query: LearningRecordQuery & { subjectIds?: readonly number[] } = {}): Promise<RecordArchive> {
+  const { subjectIds, ...filters } = query
+  return get<RecordArchive>('/learning/archive', { params: cleanParams({ ...filters, subjectIds: subjectIds?.join(',') }) })
 }
 
 /** 记录列表（支持日期区间、任务、科目筛选）。 */

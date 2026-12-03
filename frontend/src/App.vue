@@ -2,22 +2,29 @@
 /**
  * 根组件：只负责渲染路由出口与应用更新提示。
  *
- * 启动时读取一次离线快照；是否允许进入业务页面由路由守卫决定。
+ * 其他标签页退出时关闭正在显示的个人数据页面。
  */
-import { onMounted } from 'vue'
-import { RouterView } from 'vue-router'
+import { watch } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
+import { ElConfigProvider } from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 
 import { useOfflineSnapshotStore } from '@/offline/useOfflineSnapshot'
+import { useSessionStore } from '@/stores/session'
 import AppUpdatePrompt from '@/pwa/AppUpdatePrompt.vue'
 
 const offline = useOfflineSnapshotStore()
-
-onMounted(() => {
-  void offline.load()
-})
+const session = useSessionStore()
+const router = useRouter()
+watch(() => offline.externalClearCount, () => {
+  session.markAnonymous()
+  void router.replace({ name: 'login' })
+}, { flush: 'sync' })
 </script>
 
 <template>
-  <RouterView />
-  <AppUpdatePrompt />
+  <ElConfigProvider :locale="zhCn">
+    <RouterView />
+    <AppUpdatePrompt />
+  </ElConfigProvider>
 </template>

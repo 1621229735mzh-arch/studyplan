@@ -17,6 +17,7 @@ const activeTab = ref<string | number>('study')
   <div class="page">
     <div class="page__header">
       <div>
+        <span class="page__eyebrow">SANCTUARY SETTINGS</span>
         <h2 class="page__title">设置</h2>
         <p class="page__subtitle">
           考试日期、复习阶段与复习间隔，以及科目与计量单位的维护。

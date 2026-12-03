@@ -40,23 +40,63 @@ const completed = computed(() => props.tasks.filter(t => t.completionPercent >= 
 </template>
 
 <style scoped>
+/* 暗黑哥特猩红丝绒与紫晶记忆夹（《血源》/《猩红山峰》典籍附册） */
 .review-book {
-  margin: 6px 0;
-  padding: 14px 16px;
-  border: 1px solid rgba(143, 66, 75, 0.38);
-  border-left: 3px solid var(--kaoyan-crimson-bright);
-  border-radius: 4px;
-  background: var(--kaoyan-lattice-svg), rgba(24, 14, 16, 0.46);
-  box-shadow: inset 0 0 18px rgba(6, 4, 4, 0.54), 0 4px 12px rgba(0, 0, 0, 0.46);
+  position: relative;
+  margin: 8px 0;
+  padding: 16px 18px 16px 20px;
+  border: 1px solid rgba(186, 102, 112, 0.44);
+  border-left: 4px solid #a83c48;
+  border-radius: 5px;
+  background-color: #201218;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 14% 0%, rgba(162, 54, 72, 0.22) 0%, rgba(92, 54, 114, 0.10) 48%, transparent 74%),
+    linear-gradient(90deg, rgba(10, 4, 6, 0.56) 0%, rgba(18, 8, 12, 0.16) 14px, transparent 28px),
+    linear-gradient(180deg, rgba(34, 15, 22, 0.64) 0%, rgba(18, 10, 15, 0.78) 100%),
+    var(--kaoyan-leather-tile);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 260px 260px;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 198, 192, 0.16),
+    inset 0 0 24px rgba(6, 3, 5, 0.74),
+    0 8px 20px rgba(0, 0, 0, 0.64);
+}
+
+.review-book::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed rgba(196, 134, 138, 0.22);
+  border-radius: 3px;
+  pointer-events: none;
 }
 
 h4 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--kaoyan-display-font);
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
-  margin: 0 0 6px;
-  color: #dcb8b0;
+  margin: 0 0 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(206, 118, 126, 0.52) 0%, rgba(196, 164, 107, 0.16) 72%, transparent 100%) 1;
+  color: #f0cfc8;
+  text-shadow: var(--kaoyan-chisel-text);
   overflow-wrap: anywhere;
+}
+
+h4::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 32% 30%, #ffd8d8 0%, #b43c48 64%, #4f121a 100%);
+  border: 1px solid #28080c;
+  box-shadow: 0 0 8px rgba(196, 68, 82, 0.55);
 }
 
 ul {
@@ -75,14 +115,20 @@ ul {
 }
 
 .review-due {
-  color: var(--kaoyan-warning);
-  font-weight: 500;
+  display: inline-block;
+  margin: 6px 0 4px;
+  padding: 2px 10px;
+  border: 1px solid rgba(212, 138, 88, 0.48);
+  border-radius: 2px;
+  background: rgba(74, 24, 28, 0.72);
+  color: #f6c98e;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .review-current :deep(.task-row) {
   margin-top: 8px;
-  padding: 13px 16px;
+  padding: 14px 18px 14px 20px;
 }
 
 .review-completed summary {
@@ -94,6 +140,8 @@ ul {
 
 .continue-review {
   margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(196, 134, 138, 0.30);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -103,7 +151,7 @@ ul {
 
 @media (max-width: 760px) {
   .review-book {
-    padding: 14px;
+    padding: 14px 13px 14px 14px;
   }
 
   .continue-review {

@@ -1,6 +1,7 @@
 package com.kaoyan.study.learning.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +25,7 @@ public record StudyRecordUpdateRequest(
         LocalDate recordDate,
 
         @DecimalMin(value = "0.000001", message = "完成量必须大于 0")
+        @Digits(integer = 8, fraction = 6, message = "完成量最多支持 8 位整数和 6 位小数")
         BigDecimal amount,
 
         @Min(value = 0, message = "用时不能为负数")

@@ -61,7 +61,11 @@ public class DailyPlanService {
             throw new ConflictException("INVALID_SCHEDULE_MEASUREMENT","活动安排的数量须留空；数量型安排必须填写计划量");
     }
     public List<DailyPlanItemView> list(LocalDate date) {
-        return planMapper.findDailyItems(date);
+        return list(date, null);
+    }
+
+    public List<DailyPlanItemView> list(LocalDate date, Long taskId) {
+        return planMapper.findDailyItems(date, taskId);
     }
 
     /** 新增安排；已有条目须经携带版本的调整接口修改。 */

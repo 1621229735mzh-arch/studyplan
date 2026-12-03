@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ElAlert, ElButton, ElDatePicker, ElDialog, ElInput, ElInputNumber, ElMessage, ElRadioGroup, ElRadioButton } from 'element-plus'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ElAlert, ElButton, ElDatePicker, ElDialog, ElInput, ElInputNumber, ElRadioGroup, ElRadioButton } from 'element-plus'
 import { todayReadFailure } from '../readFailure'
 import { toApiError } from '@/api/http'
 import AppIcon from '@/components/AppIcon.vue'
@@ -12,23 +12,29 @@ import { useCatalogStore } from '@/stores/catalog'
 import { createLearningRecord } from '@/features/learning/api'
 import RecordForm from '@/features/learning/components/RecordForm.vue'
 import LearningDurationInput from '@/features/learning/components/LearningDurationInput.vue'
-import { canRecordMathDuration, durationError } from '@/features/learning/duration'
+import { canRecordStudyDuration, durationError } from '@/features/learning/duration'
 import type { LearningRecordFormSubmission } from '@/features/learning/types'
+import { academicSubjects } from '@/features/settings/academicSubjects'
 import type { MasteryLevel } from '@/types/domain'
 import { fetchToday, saveLearningProgress, saveReviewProgress, saveDayConfirmation, saveCompletedProblemNumbers } from '../api'
 import ChecklistTask from '../components/ChecklistTask.vue'
 import ContinuationBook from '../components/ContinuationBook.vue'
+import EldenFulfilledBanner from '../components/EldenFulfilledBanner.vue'
+import HeroProgressParticles from '../components/HeroProgressParticles.vue'
 import ReviewBook from '../components/ReviewBook.vue'
 import type { TodayChecklistTask, TodayResponse } from '../types'
 import { questBoard, taskCardId } from '../quests'
-import FinalsGuideDialog from '@/features/plan/components/FinalsGuideDialog.vue'
 import { toRomanNumeral } from '../roman'
 import { onCandleMove } from '@/composables/useCandleSheen'
-import { playBronzeTap } from '@/composables/useTactileSound'
+import { burstGoldConfetti } from '@/composables/useGoldConfetti'
+import { showQuestToast } from '@/composables/useQuestToast'
+import { playBronzeTap, playFulfilledChord } from '@/composables/useTactileSound'
+const FinalsGuideDialog = defineAsyncComponent(() => import('@/features/plan/components/FinalsGuideDialog.vue'))
 const session = useSessionStore()
 const catalog = useCatalogStore()
 const offline = useOfflineSnapshotStore()
 const { online } = useOnlineStatus()
+const emit = defineEmits<{ contentReady: [] }>()
 const date = ref(todayIso())
 let lastStudyDay = date.value
 let followsToday = true
@@ -56,6 +62,11 @@ const todayProgress = computed(() => {
 })
 const activeQuest = ref('daily')
 const finalsGuideOpen = ref(false)
+const finalsGuideRequested = ref(false)
+function openFinalsGuide() {
+  finalsGuideRequested.value = true
+  finalsGuideOpen.value = true
+}
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 const readFailure = ref<ReturnType<typeof todayReadFailure> | null>(null)
@@ -63,6 +74,15 @@ const dataFromCache = ref(false)
 const readonly = computed(() => !online.value || dataFromCache.value || loading.value || !!readFailure.value)
 const lastSyncText = computed(() => offline.syncedAt ? formatDateTime(offline.syncedAt) : '尚未同步')
 let loadSequence = 0
+let firstResultReported = false
+function finishLoad(requestId: number) {
+  if (requestId !== loadSequence) return
+  loading.value = false
+  if (!firstResultReported) {
+    firstResultReported = true
+    emit('contentReady')
+  }
+}
 async function loadFromCache(requestId: number, requestedDate: string): Promise<boolean> {
   try { await offline.load() }
   catch {
@@ -82,6 +102,7 @@ async function loadFromCache(requestId: number, requestedDate: string): Promise<
 async function loadToday(): Promise<void> {
   syncStudyDay()
   const requestId = ++loadSequence
+  const username = session.username
   const requestedDate = date.value
   errorMessage.value = null
   readFailure.value = null
@@ -92,17 +113,18 @@ async function loadToday(): Promise<void> {
     if (requestId === loadSequence && !cached) {
       errorMessage.value = '离线状态且本地没有今天的数据快照，请联网后刷新。'
     }
+    finishLoad(requestId)
     return
   }
   loading.value = true
   try {
     const response = await fetchToday(requestedDate)
-    if (requestId !== loadSequence) return
+    if (requestId !== loadSequence || session.username !== username) return
     today.value = response
     dataFromCache.value = false
-    if (session.username && response.date === todayIso()) {
+    if (username && response.date === todayIso()) {
       // 只缓存今日切片；其它数据不在离线范围内。
-      await offline.save({ userName: session.username, today: response }).catch(() => {
+      await offline.save({ userName: username, today: response }).catch(() => {
         if (requestId === loadSequence) errorMessage.value = '今日数据已读取，但本地快照保存失败。下次离线可能无法查看。'
       })
     }
@@ -117,7 +139,7 @@ async function loadToday(): Promise<void> {
     const cached = await loadFromCache(requestId, requestedDate)
     if (requestId === loadSequence && !cached) errorMessage.value = '本地没有所选学习日的数据快照。'
   } finally {
-    if (requestId === loadSequence) loading.value = false
+    finishLoad(requestId)
   }
 }
 
@@ -129,7 +151,7 @@ function onDateChange(value: unknown): void {
   void loadToday()
 }
 function bookGroups(tasks: TodayChecklistTask[]) {
-  const groups = new Map<number, {id: number; title: string; tasks: TodayChecklistTask[]}>()
+  const groups = new Map<number, { id: number; title: string; tasks: TodayChecklistTask[] }>()
   for (const task of tasks) if (task.continuation) {
     const {streamId,title} = task.continuation
     if (!groups.has(streamId)) groups.set(streamId,{id:streamId,title,tasks:[]})
@@ -146,6 +168,7 @@ function reviewBookGroups(tasks: TodayChecklistTask[]) {
   }
   return [...groups.values()]
 }
+
 function jumpToSuggestedTask(id: string) {
   const card = document.getElementById(id)
   card?.focus({ preventScroll: true })
@@ -155,12 +178,13 @@ function jumpToSuggestedTask(id: string) {
 
 const selected = ref<TodayChecklistTask | null>(null)
 const selectedSubjectName = ref('')
-const mathDurationAction = computed(() => selected.value?.kind === 'LEARNING' && !numberedAction.value &&
-  canRecordMathDuration(selectedSubjectName.value, selected.value?.activity?.mode))
+const durationAction = computed(() => selected.value?.kind === 'LEARNING' && !numberedAction.value &&
+  canRecordStudyDuration(selectedSubjectName.value, selected.value?.activity?.mode))
 const numberedAction = computed(() => selected.value?.sequence?.mode === 'SELECT_BY_NUMBER')
 const problemNumbersText = ref('')
 const countedAction = computed(() => selected.value?.activity?.mode === 'COUNT_STUDY' || selected.value?.activity?.mode === 'COUNT_REVIEW')
 const timedAction = computed(() => !!selected.value?.activity && !selected.value.continuation)
+const academicTimedAction = computed(() => timedAction.value && academicSubjects.includes(selectedSubjectName.value))
 const dialogVisible = ref(false)
 const isComplete = ref(false)
 const progressMode = ref<'page' | 'percent'>('percent')
@@ -186,7 +210,12 @@ async function confirmTask(task: TodayChecklistTask, completed: boolean): Promis
   saving.value=true; errorMessage.value=null
   try {
     await saveDayConfirmation(task.id,date.value,completed,task.revision!,confirmationAttempt.token)
-    ElMessage.success(completed ? '已确认完成' : '已取消完成')
+    showQuestToast({
+      eyebrow: completed ? 'QUEST COMPLETED' : 'QUEST UPDATED',
+      title: task.title,
+      subtitle: completed ? '已确认完成' : '已取消完成',
+      tone: completed ? 'complete' : 'info'
+    })
     await loadToday()
   } catch (caught) { errorMessage.value=toApiError(caught).message }
   finally { saving.value=false }
@@ -215,8 +244,8 @@ async function saveAction(): Promise<void> {
   const task = selected.value
   if (!task || saving.value) return
   if (readonly.value) { saveError.value = '请联网并刷新后再保存。'; return }
-  const timing = mathDurationAction.value ? durationInput.value?.submission(durationMinutes.value) : undefined
-  const recordedMinutes = mathDurationAction.value ? (timing ? timing.durationMinutes : durationMinutes.value) : null
+  const timing = durationAction.value ? durationInput.value?.submission(durationMinutes.value) : undefined
+  const recordedMinutes = durationAction.value ? (timing ? timing.durationMinutes : durationMinutes.value) : null
   const timeError = timing?.error || durationError(recordedMinutes)
   if (timeError) { saveError.value = timeError; return }
   if (pageAction.value && (!Number.isInteger(completedPage.value) || completedPage.value! < pageRange.value!.startPage || completedPage.value! > pageRange.value!.endPage)) {
@@ -247,7 +276,13 @@ async function saveAction(): Promise<void> {
     else if (task.kind === 'LEARNING') await saveLearningProgress(task.id, task.revision!, payload)
     else await saveReviewProgress(task.id, task.version!, mastery.value ?? null, payload)
     dialogVisible.value = false
-    ElMessage.success(numberedAction.value ? `已记录 ${problemNumbers.length} 题` : pageAction.value ? `已记录学完至第 ${page} 页` : percent.value === 100 ? '已完成' : '进度已保存')
+    const isCompletedNow = !numberedAction.value && !pageAction.value && percent.value === 100
+    showQuestToast({
+      eyebrow: isCompletedNow ? 'QUEST COMPLETED' : 'PROGRESS RECORDED',
+      title: task.title,
+      subtitle: numberedAction.value ? `已记录 ${problemNumbers.length} 题` : pageAction.value ? `已记录学完至第 ${page} 页` : isCompletedNow ? '本次任务已圆满达成' : '进度已保存',
+      tone: isCompletedNow ? 'complete' : 'progress'
+    })
     await loadToday()
   } catch (caught) {
     const error = toApiError(caught)
@@ -279,7 +314,12 @@ async function saveExtraRecord(payload: LearningRecordFormSubmission): Promise<v
   try {
     await createLearningRecord({ ...payload.model, note: payload.model.note || null, clientToken: payload.clientToken })
     recordFormRef.value?.reset()
-    ElMessage.success('学习记录已保存')
+    showQuestToast({
+      eyebrow: 'CHRONICLE UPDATED',
+      title: '学习记录已保存',
+      subtitle: '计划外学习已同步至统计',
+      tone: 'progress'
+    })
     await loadToday()
   } catch (caught) {
     const error = toApiError(caught)
@@ -287,6 +327,20 @@ async function saveExtraRecord(payload: LearningRecordFormSubmission): Promise<v
   } finally { recording.value = false }
 }
 watch(() => online.value, value => { if (!value) readFailure.value = todayReadFailure(null, false) })
+const fulfilledBannerOpen = ref(false)
+let fulfilledBannerTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => ({ date: today.value?.date ?? null, allDone: todayProgress.value.allDone }),
+  (next, prev) => {
+    if (next.date && prev?.date === next.date && next.allDone && !prev.allDone) {
+      burstGoldConfetti()
+      playFulfilledChord()
+      fulfilledBannerOpen.value = true
+      clearTimeout(fulfilledBannerTimer)
+      fulfilledBannerTimer = setTimeout(() => { fulfilledBannerOpen.value = false }, 2850)
+    }
+  }
+)
 let dayTimer: ReturnType<typeof setInterval> | undefined
 function checkStudyDay(): void {
   // 正在填写的记录保留原日期与输入；关闭后再切换今日。
@@ -294,7 +348,8 @@ function checkStudyDay(): void {
   if (syncStudyDay()) void loadToday()
 }
 onMounted(() => {
-  void catalog.load(); void loadToday()
+  void catalog.load()
+  void loadToday()
   dayTimer = setInterval(checkStudyDay, 1000)
   window.addEventListener('focus', checkStudyDay)
   document.addEventListener('visibilitychange', checkStudyDay)
@@ -302,6 +357,7 @@ onMounted(() => {
 onUnmounted(() => {
   loadSequence++
   clearInterval(dayTimer)
+  clearTimeout(fulfilledBannerTimer)
   window.removeEventListener('focus', checkStudyDay)
   document.removeEventListener('visibilitychange', checkStudyDay)
 })
@@ -311,6 +367,25 @@ onUnmounted(() => {
     <div class="today-workspace">
       <div class="today-primary">
         <header class="today-hero" :class="{ 'today-hero--complete': todayProgress.allDone }">
+          <span v-if="todayProgress.allDone" class="kaoyan-border-beam" style="--beam-duration: 7.5s" aria-hidden="true" />
+          <span class="today-hero__ruby-glow" aria-hidden="true" />
+          <svg class="today-hero__astrolabe" viewBox="0 0 220 220" fill="none" aria-hidden="true" focusable="false">
+            <circle cx="110" cy="110" r="98" stroke="#e4c27c" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="2 6" />
+            <circle cx="110" cy="110" r="82" stroke="#d4af68" stroke-opacity="0.34" stroke-width="1.2" />
+            <circle cx="110" cy="110" r="64" stroke="#f0d396" stroke-opacity="0.24" stroke-width="0.9" stroke-dasharray="10 5" />
+            <circle cx="110" cy="110" r="42" stroke="#c89e56" stroke-opacity="0.30" stroke-width="1" />
+            <circle cx="96" cy="104" r="62" stroke="#e6c480" stroke-opacity="0.20" stroke-width="0.8" />
+            <g stroke="#e6c786" stroke-opacity="0.34" stroke-width="0.9">
+              <line x1="110" y1="8" x2="110" y2="212" />
+              <line x1="8" y1="110" x2="212" y2="110" />
+              <line x1="38" y1="38" x2="182" y2="182" />
+              <line x1="182" y1="38" x2="38" y2="182" />
+            </g>
+            <polygon points="110,20 114,28 110,36 106,28" fill="#f2d698" fill-opacity="0.55" />
+            <polygon points="110,184 114,192 110,200 106,192" fill="#f2d698" fill-opacity="0.45" />
+            <polygon points="20,110 28,114 36,110 28,106" fill="#f2d698" fill-opacity="0.45" />
+            <polygon points="184,110 192,114 200,110 192,106" fill="#f2d698" fill-opacity="0.55" />
+          </svg>
           <div class="today-hero__copy">
             <div class="today-hero__eyebrow-row">
               <span class="today-eyebrow">YOUR LIFE, YOUR QUEST</span>
@@ -329,7 +404,15 @@ onUnmounted(() => {
           </div>
           <div v-if="todayProgress.total > 0" class="today-hero__meter" :title="`今日整体完成 ${todayProgress.percent}%`" aria-hidden="true">
             <span class="today-hero__meter-fill" :style="{ width: `${todayProgress.percent}%` }" />
+            <span
+              v-for="milestone in [25, 50, 75, 100]"
+              :key="milestone"
+              class="today-hero__node"
+              :class="{ 'is-lit': todayProgress.percent >= milestone }"
+              :style="{ left: `${milestone}%` }"
+            />
           </div>
+          <HeroProgressParticles v-if="todayProgress.total > 0" :percent="todayProgress.percent" :all-done="todayProgress.allDone" />
         </header>
         <ElAlert v-if="readFailure" type="warning" :closable="false" show-icon :title="readFailure.title">
           <p>{{ readFailure.recovery }}</p>
@@ -342,24 +425,27 @@ onUnmounted(() => {
         <template v-if="today?.sections">
           <section v-if="today.taskCounts" class="today-summary" aria-label="今日任务概览">
             <div class="summary-metric summary-metric--done" :title="`已完成 ${today.taskCounts.completed} 项`" :aria-label="`已完成 ${today.taskCounts.completed} 项`" @pointermove="onCandleMove">
+              <span class="metric-gem-sheen" aria-hidden="true" />
               <span class="metric-icon"><AppIcon name="check" :size="24" /></span>
               <div>
                 <span class="metric-label"><span class="metric-label__latin">DONE</span><span class="metric-label__cn">已完成</span></span>
-                <strong :data-compact="toRomanNumeral(today.taskCounts.completed).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.completed) }}</strong>
+                <strong :data-arabic="today.taskCounts.completed" :data-compact="toRomanNumeral(today.taskCounts.completed).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.completed) }}</strong>
               </div>
             </div>
             <div class="summary-metric summary-metric--active" :title="`进行中 ${today.taskCounts.inProgress} 项`" :aria-label="`进行中 ${today.taskCounts.inProgress} 项`" @pointermove="onCandleMove">
+              <span class="metric-gem-sheen" aria-hidden="true" />
               <span class="metric-icon"><AppIcon name="partial" :size="24" /></span>
               <div>
                 <span class="metric-label"><span class="metric-label__latin">ACTIVE</span><span class="metric-label__cn">进行中</span></span>
-                <strong :data-compact="toRomanNumeral(today.taskCounts.inProgress).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.inProgress) }}</strong>
+                <strong :data-arabic="today.taskCounts.inProgress" :data-compact="toRomanNumeral(today.taskCounts.inProgress).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.inProgress) }}</strong>
               </div>
             </div>
             <div class="summary-metric summary-metric--pending" :title="`还剩 ${today.taskCounts.remaining} 项`" :aria-label="`还剩 ${today.taskCounts.remaining} 项`" @pointermove="onCandleMove">
+              <span class="metric-gem-sheen" aria-hidden="true" />
               <span class="metric-icon"><AppIcon name="pending" :size="24" /></span>
               <div>
                 <span class="metric-label"><span class="metric-label__latin">LEFT</span><span class="metric-label__cn">还剩</span></span>
-                <strong :data-compact="toRomanNumeral(today.taskCounts.remaining).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.remaining) }}</strong>
+                <strong :data-arabic="today.taskCounts.remaining" :data-compact="toRomanNumeral(today.taskCounts.remaining).length >= 4 || undefined">{{ toRomanNumeral(today.taskCounts.remaining) }}</strong>
               </div>
             </div>
           </section>
@@ -384,7 +470,8 @@ onUnmounted(() => {
                     <p>{{ quest.description }}</p>
                   </div>
                   <span class="quest-context">{{ quest.context }}</span>
-                  <ElButton v-if="quest.id === 'main'" size="small" @click="finalsGuideOpen = true">期末计划与自测</ElButton>
+                  <ElButton v-if="quest.id === 'main'" size="small" @click="openFinalsGuide">期末计划与自测</ElButton>
+                  <span class="quest-ribbon" aria-hidden="true"><span class="quest-ribbon__silk" /></span>
                 </header>
                 <div v-if="!quest.sections.length" class="quest-empty"><AppIcon :name="quest.icon" :size="25" /><p>{{ quest.empty }}</p></div>
                 <section v-for="section in quest.sections" :key="section.name" class="section-card subject-section">
@@ -393,7 +480,7 @@ onUnmounted(() => {
                   </div>
                   <ul class="checklist">
                     <ChecklistTask v-for="task in section.tasks.filter(t => t.kind !== 'REVIEW' && !t.continuation && (t.completionPercent < 100 || t.sequence?.mode === 'SELECT_BY_NUMBER' || t.activity?.mode === 'COUNT_STUDY' || t.activity?.mode === 'COUNT_REVIEW'))" :key="`${task.kind}-${task.id}`"
-                      :task="task" :priority="quest.priorities.get(taskCardId(task))" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
+                      :task="task" :priority="quest.priorities.get(taskCardId(task))" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" :academic="academicSubjects.includes(section.name)" @action="openAction" />
                     <ContinuationBook v-for="book in bookGroups(section.tasks)" :key="`book-${book.id}`" :title="book.title" :tasks="book.tasks" :priorities="quest.priorities" :readonly="readonly || saving" :show-estimate="section.name === '数学一'" @action="openAction" />
                     <li v-if="section.tasks.some(t => t.kind === 'REVIEW')" class="today-review-section">
                       <h3>复习</h3>
@@ -408,7 +495,7 @@ onUnmounted(() => {
                   </p>
                   <details v-if="section.tasks.some(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" class="completed">
                     <summary>已完成 · {{ section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW').length }}</summary>
-                    <ul class="checklist"><ChecklistTask v-for="task in section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" :key="`${task.kind}-${task.id}`" :task="task" :readonly="readonly || saving" @action="openAction" /></ul>
+                    <ul class="checklist"><ChecklistTask v-for="task in section.tasks.filter(t => !t.continuation && !t.automaticReview && t.completionPercent >= 100 && t.sequence?.mode !== 'SELECT_BY_NUMBER' && t.activity?.mode !== 'COUNT_STUDY' && t.activity?.mode !== 'COUNT_REVIEW')" :key="`${task.kind}-${task.id}`" :task="task" :readonly="readonly || saving" :academic="academicSubjects.includes(section.name)" @action="openAction" /></ul>
                   </details>
                 </section>
               </section>
@@ -421,11 +508,12 @@ onUnmounted(() => {
       </div>
 
     </div>
-    <ElDialog v-model="dialogVisible" :title="numberedAction ? '记录完成题号' : countedAction ? '记录实际数量' : timedAction ? (isComplete ? '结束本次安排' : '记录本次学习') : isComplete ? '完成任务' : selected?.sequence ? '记录本次尝试' : '记录剩余进度'" width="min(440px, 92vw)"
+    <ElDialog v-model="dialogVisible" class="today-casket-dialog" :title="numberedAction ? '记录完成题号' : countedAction ? '记录实际数量' : timedAction && !academicTimedAction ? (isComplete ? '结束本次安排' : '记录本次学习') : isComplete ? '完成任务' : selected?.sequence ? '记录本次尝试' : '记录剩余进度'" width="min(440px, 92vw)"
       :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving"
       :before-close="(done: () => void) => { if (!saving) done() }">
       <p class="dialog-task">{{ selected?.title }}</p>
-      <p v-if="timedAction && !countedAction && selected?.activity" class="section-note">结束本次安排只表示今天收工，不表示整讲或整章已经学完。{{ selected.activity.mode === 'RECAP' ? '复做与订正不增加首次完成量。' : '只填写本次首次完成的数量；已做过的题不重复计数。' }}</p>
+      <p v-if="academicTimedAction && !countedAction" class="section-note">{{ isComplete ? '完成卡片所列的学习范围后再保存。' : '填写学到的页码、题号或还没完成的内容。保存后可继续本项。' }}{{ selected?.activity?.mode === 'RECAP' ? '复做与订正不增加首次完成量。' : '' }}</p>
+      <p v-else-if="timedAction && !countedAction && selected?.activity" class="section-note">结束本次安排只表示今天收工，不表示整讲或整章已经学完。{{ selected.activity.mode === 'RECAP' ? '复做与订正不增加首次完成量。' : '只填写本次首次完成的数量；已做过的题不重复计数。' }}</p>
       <template v-if="numberedAction"><label class="field-label">LeetCode 完成题号</label><ElInput v-model="problemNumbersText" type="textarea" :rows="3" maxlength="4000" :disabled="saving" aria-label="LeetCode完成题号" placeholder="例如：31、32、49" /><p class="section-note">只填本次新完成的题号，可填多题，用空格、逗号、顿号或换行分隔。同一天可继续追加，已完成的题不重复计数。</p></template>
       <p v-if="selected?.sequence?.dayItem && !numberedAction">{{ selected.sequence.dayItem.title }} · {{ isComplete ? '完成整题后推进' : '记录本次尝试，题目继续保留' }}</p>
       <template v-if="!isComplete && pageRange">
@@ -440,7 +528,7 @@ onUnmounted(() => {
       <label v-if="!pageAction && !isComplete && !selected?.sequence && !timedAction" class="field-label">累计已完成 (%)</label>
       <ElInputNumber v-if="!pageAction && !isComplete && !selected?.sequence && !timedAction" v-model="percent" :min="selected?.continuation ? selected.completionPercent : Math.ceil(selected?.completionPercent ?? 0)" :max="100" :precision="selected?.continuation ? 2 : 0" :disabled="saving" aria-label="累计已完成百分比" />
       <p v-if="!pageAction && !isComplete && !selected?.sequence && !timedAction" class="section-note">填写 30 表示已完成 30%，剩余 70%。</p>
-      <template v-if="mathDurationAction">
+      <template v-if="durationAction">
         <label class="field-label">本次用时（可选）</label>
         <LearningDurationInput v-if="dialogVisible && selected" :key="selected.id" ref="durationInput" :context="`task-${selected.id}`" v-model="durationMinutes" :disabled="saving || readonly" />
       </template>
@@ -450,16 +538,17 @@ onUnmounted(() => {
         <ElInputNumber v-model="actualAmount" :min="1" :max="99999999" :precision="0" :controls="false" :disabled="saving" aria-label="本次实际词数" />
         <p class="section-note">只填写本次完成的数量；同一天分次记录会累加。{{ selected?.activity?.mode === 'COUNT_REVIEW' ? '复习词数单独记录，不增加新词量。' : '不设置每日固定目标。' }}</p>
       </template>
-      <template v-if="timedAction && !countedAction"><label class="field-label">进度位置与卡点</label><ElInput v-model="activityNote" type="textarea" :rows="3" maxlength="500" :disabled="saving" aria-label="进度位置与卡点" placeholder="教材页码、1000题最后题号、未完成内容及一个卡点" /></template>
+      <template v-if="timedAction && !countedAction"><label class="field-label">进度位置与卡点</label><ElInput v-model="activityNote" type="textarea" :rows="3" maxlength="500" :disabled="saving" aria-label="进度位置与卡点" :placeholder="academicTimedAction ? '例如：看到课件第 20 页，第 3 题还未做完' : '教材页码、1000题最后题号、未完成内容及一个卡点'" /></template>
       <template v-if="selected?.kind === 'REVIEW' && percent === 100">
         <label class="field-label">掌握情况</label>
-        <ElRadioGroup v-model="mastery" :disabled="saving"><ElRadioButton value="FORGOT">不会</ElRadioButton><ElRadioButton value="VAGUE">模糊</ElRadioButton><ElRadioButton value="MASTERED">掌握</ElRadioButton></ElRadioGroup>
+        <ElRadioGroup v-model="mastery" class="mastery-radio-group" :disabled="saving"><ElRadioButton value="FORGOT">不会</ElRadioButton><ElRadioButton value="VAGUE">模糊</ElRadioButton><ElRadioButton value="MASTERED">掌握</ElRadioButton></ElRadioGroup>
         <p class="section-note">先独立回忆或做题，再核对答案。不会或需要提示选“不会”；能独立完成但吃力选“模糊”；顺利完成选“掌握”。自动复习内容会据此安排下一次日期。</p>
       </template>
       <ElAlert v-if="saveError" class="save-error" type="error" :closable="false" :title="saveError" />
       <template #footer><ElButton :disabled="saving" @click="dialogVisible = false">取消</ElButton><ElButton type="primary" :loading="saving" :disabled="readonly" @click="saveAction">保存</ElButton></template>
     </ElDialog>
   </div>
-  <FinalsGuideDialog v-model="finalsGuideOpen" />
+  <FinalsGuideDialog v-if="finalsGuideRequested" v-model="finalsGuideOpen" />
+  <EldenFulfilledBanner :visible="fulfilledBannerOpen" />
 </template>
 <style scoped src="@/styles/today.css"></style>

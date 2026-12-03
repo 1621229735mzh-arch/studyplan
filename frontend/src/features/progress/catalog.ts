@@ -1,11 +1,12 @@
 import type { LearningRecord } from '@/features/learning/types'
 import type { ReviewProgress } from '@/features/review/workspace'
-export type Direction = 'MATH' | 'ENGLISH' | 'POLITICS' | 'CS408'
+export type Direction = 'MATH' | 'ENGLISH' | 'POLITICS' | 'CS408' | 'ACADEMIC'
 export const directions: { key: Direction; title: string; subtitle: string; symbol: string }[] = [
   { key: 'MATH', title: '数学', subtitle: 'MATHEMATICS', symbol: '∑' },
   { key: 'ENGLISH', title: '英语', subtitle: 'ENGLISH', symbol: 'Aa' },
   { key: 'POLITICS', title: '政治', subtitle: 'POLITICS', symbol: '政' },
-  { key: 'CS408', title: '408', subtitle: 'COMPUTER SCIENCE', symbol: '408' }
+  { key: 'CS408', title: '408', subtitle: 'COMPUTER SCIENCE', symbol: '408' },
+  { key: 'ACADEMIC', title: '学科', subtitle: 'ACADEMIC SUBJECTS', symbol: '学' }
 ]
 export interface ContentCounts { total: number; completed: number; inProgress: number; remaining: number }
 export type ProgressMode = 'QUANTITY' | 'CONTENT_PERCENT'

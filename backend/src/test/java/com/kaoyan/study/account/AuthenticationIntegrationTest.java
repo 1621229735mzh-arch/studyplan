@@ -1,6 +1,8 @@
 package com.kaoyan.study.account;
 
 import com.kaoyan.study.account.service.AccountService;
+import com.kaoyan.study.account.service.PresetAccountInitializer;
+import com.kaoyan.study.config.PresetAccountProperties;
 import com.kaoyan.study.support.HttpTestClient;
 import com.kaoyan.study.support.MySqlTestSupport;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 登录、会话与 CSRF 的端到端验证：真实 MySQL + 真实过滤器链。
@@ -52,6 +55,22 @@ class AuthenticationIntegrationTest {
         // 外部测试库可能保留上次运行的数据，统一重置为已知口令，保证测试可重复。
         accountService.findByUsername(USERNAME)
                 .ifPresent(account -> accountService.changePassword(account.getId(), PASSWORD));
+    }
+
+    @Test
+    void restartRequiresTheExistingUsernameAndPreservesItsPassword() {
+        String originalHash = accountService.findByUsername(USERNAME).orElseThrow().getPasswordHash();
+        PresetAccountProperties config = new PresetAccountProperties();
+        config.setUsername(USERNAME);
+        var initializer = new PresetAccountInitializer(accountService, config);
+        initializer.run(null);
+        config.setUsername("different-account");
+        config.setPassword("different-test-password");
+        assertThatThrownBy(() -> initializer.run(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("PRESET_ACCOUNT_USERNAME");
+        assertThat(accountService.findByUsername("different-account")).isEmpty();
+        assertThat(accountService.findByUsername(USERNAME).orElseThrow().getPasswordHash()).isEqualTo(originalHash);
     }
 
     @Test

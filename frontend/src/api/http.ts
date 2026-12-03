@@ -177,6 +177,13 @@ export function isOfflineError(error: unknown): boolean {
 export type UnauthorizedHandler = (error: ApiError) => void
 
 let unauthorizedHandler: UnauthorizedHandler | null = null
+let sessionGeneration = 0
+
+/** 切换身份后，旧请求不能再触发重放或注销新的会话。 */
+export function invalidateSessionRequests(): void {
+  sessionGeneration++
+  setCsrfToken(null)
+}
 
 /** 注册 401 处理；传 null 取消注册。 */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
@@ -186,6 +193,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 /** 带重试标记的请求配置（内部使用）。 */
 interface RetriableConfig extends InternalAxiosRequestConfig {
   __csrfRetried?: boolean
+  __sessionGeneration?: number
 }
 
 export const http = axios.create({
@@ -199,14 +207,22 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
+  const request = config as RetriableConfig
+  if (request.__csrfRetried) return config
+  request.__sessionGeneration = sessionGeneration
   for (const [name, value] of Object.entries(csrfHeaders(config.method, getCsrfToken()))) {
     config.headers.set(name, value)
   }
   return config
-})
+}, undefined, { synchronous: true })
 
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if ((response.config as RetriableConfig).__sessionGeneration !== sessionGeneration) {
+      throw new HttpApiError({ code: 'SESSION_CHANGED', status: 401, message: '会话已切换，本次请求结果已忽略' })
+    }
+    return response
+  },
   async (error: unknown) => {
     const axiosError = error instanceof AxiosError ? error : null
     const config = axiosError?.config as RetriableConfig | undefined
@@ -215,19 +231,25 @@ http.interceptors.response.use(
     // 403 可能是 CSRF 令牌缺失或已过期（后端的 CSRF 失败与权限不足都返回 403 FORBIDDEN，
     // 无法从错误码区分）。因此对写操作只重试一次：重新取令牌后重放请求；
     // 若真的是权限问题，重放会再次 403，此时按原样报错，不会掩盖问题。
-    if (status === 403 && config && isUnsafeMethod(config.method) && config.__csrfRetried !== true) {
-      config.__csrfRetried = true
+    if (status === 403 && config?.__sessionGeneration === sessionGeneration && isUnsafeMethod(config.method) && !config.__csrfRetried) {
+      let token: string | undefined
       try {
-        const token = await fetchCsrfToken()
-        config.headers.set(CSRF_HEADER_NAME, token)
-        return await http.request(config)
+        token = await fetchCsrfToken()
       } catch {
         // 取令牌失败（例如离线）：继续走下面的错误归一化。
+      }
+      if (token && config.__sessionGeneration === sessionGeneration) {
+        config.__csrfRetried = true
+        config.withXSRFToken = false
+        config.headers.set(CSRF_HEADER_NAME, token)
+        return http.request(config)
       }
     }
 
     const apiError = toApiError(error)
-    if (apiError.status === 401 || apiError.code === 'UNAUTHORIZED') {
+    // 登录表单自己展示凭据错误，这个响应不表示正在使用的会话过期。
+    if (config?.__sessionGeneration === sessionGeneration && config.url !== '/auth/login' &&
+        (apiError.status === 401 || apiError.code === 'UNAUTHORIZED')) {
       unauthorizedHandler?.(apiError)
     }
     return Promise.reject(apiError)
@@ -236,13 +258,14 @@ http.interceptors.response.use(
 
 /** 拉取新的 CSRF 令牌并写入 Cookie（后端会同时下发 Cookie）。 */
 export async function fetchCsrfToken(): Promise<string> {
+  const generation = sessionGeneration
   // 用裸 axios 调用：本实例的拦截器会在失败时再次触发取令牌逻辑。
   const response = await axios.get<CsrfTokenResponse>(`${API_BASE}/auth/csrf`, { withCredentials: true })
   const token = response.data?.token
   if (!token) {
     throw new HttpApiError({ code: 'CSRF_MISSING', message: '未能获取 CSRF 令牌', path: '/auth/csrf' })
   }
-  setCsrfToken(token)
+  if (generation === sessionGeneration) setCsrfToken(token)
   return token
 }
 

@@ -39,7 +39,7 @@ public interface PlanMapper {
 
     // ---- 每日安排 ----
 
-    List<DailyPlanItemView> findDailyItems(@Param("planDate") LocalDate planDate);
+    List<DailyPlanItemView> findDailyItems(@Param("planDate") LocalDate planDate, @Param("taskId") Long taskId);
 
     DailyPlanItem findDailyItemById(@Param("id") Long id);
 

@@ -4,8 +4,7 @@
     <select id="entries" resultType="com.kaoyan.study.plan.dto.ScheduleEntryView">
         SELECT d.plan_date AS date, t.id AS task_id, t.title AS task_title, t.subject_id,
                t.unit_id, u.name AS unit_name, SUM(d.planned_amount) AS planned_amount,
-               COALESCE((SELECT SUM(r.amount) FROM study_record r
-                         WHERE r.task_id=t.id AND r.record_date=d.plan_date AND r.deleted_at IS NULL),0) AS completed_amount,
+               COALESCE(MAX(actual.completed_amount),0) AS completed_amount,
                CASE WHEN COUNT(DISTINCT d.source)=1 THEN MIN(d.source) ELSE 'MIXED' END AS source,
                CASE WHEN COUNT(d.estimated_minutes)=COUNT(*) THEN SUM(d.estimated_minutes) ELSE NULL END AS estimated_minutes,
                MIN(d.sort_order) AS sort_order, a.mode AS activity_mode, s.title AS book_title
@@ -13,6 +12,18 @@
         LEFT JOIN task_activity a ON a.task_id=t.id
         LEFT JOIN task_continuation c ON c.task_id=t.id
         LEFT JOIN study_continuation_stream s ON s.id=c.stream_id
+        <!-- One row per task/day, shared by every source of the same daily plan. -->
+        LEFT JOIN (
+            SELECT r.task_id, r.record_date, SUM(r.amount) AS completed_amount
+            FROM study_record r
+            WHERE r.deleted_at IS NULL AND r.task_id IS NOT NULL
+            <if test="start != null">AND r.record_date &gt;= #{start}</if>
+            <if test="end != null">AND r.record_date &lt;= #{end}</if>
+            <if test="subjectId != null">
+                AND r.task_id IN (SELECT id FROM task WHERE subject_id=#{subjectId})
+            </if>
+            GROUP BY r.task_id, r.record_date
+        ) actual ON actual.task_id=t.id AND actual.record_date=d.plan_date
         WHERE d.source &lt;&gt; 'REVIEW'
           AND NOT EXISTS (SELECT 1 FROM task_sequence q WHERE q.task_id=d.task_id AND q.daily_from &lt;= d.plan_date)
         <if test="start != null">AND d.plan_date &gt;= #{start}</if>

@@ -3,6 +3,7 @@ package com.kaoyan.study.learning;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.DailyItemCreateRequest;
 import com.kaoyan.study.plan.service.DailyPlanService;
@@ -32,6 +33,7 @@ class TimeDraftIntegrationTest {
     @Autowired StudyUnitService units;
     @Autowired TaskService tasks;
     @Autowired DailyPlanService daily;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
 
     private HttpTestClient login() {
@@ -51,7 +53,7 @@ class TimeDraftIntegrationTest {
         var task = tasks.create(subject.getId(), unit.getId(), "高数练习", BigDecimal.ONE);
         var day = LocalDate.of(2026, 11, 18);
         daily.addItem(day, new DailyItemCreateRequest(task.getId(), BigDecimal.ONE, null));
-        String revision = records.dayTasks(day).stream().filter(item -> item.id().equals(task.getId()))
+        String revision = dayLearning.dayTasks(day).stream().filter(item -> item.id().equals(task.getId()))
                 .findFirst().orElseThrow().revision();
         String path = "/api/learning/time-drafts/task-" + task.getId();
         var draft = client.put(path, "{\"startedAt\":\"2026-11-18T14:10\"}", client.fetchCsrfToken());
@@ -69,6 +71,9 @@ class TimeDraftIntegrationTest {
         assertThat(saved.status()).as(saved.body()).isEqualTo(201);
         assertThat(saved.number("$.durationMinutes").intValue()).isEqualTo(42);
         assertThat(client.post(progress, body, client.fetchCsrfToken()).number("$.id")).isEqualTo(saved.number("$.id"));
+        var changedEnd = client.post(progress, body.replace("14:52", "14:53"), client.fetchCsrfToken());
+        assertThat(changedEnd.status()).isEqualTo(409);
+        assertThat(changedEnd.string("$.code")).isEqualTo("TOKEN_REUSED");
         assertThat(tasks.progress(task.getId()).completedAmount()).isEqualByComparingTo("0");
         assertThat(records.list(day, day, task.getId(), null)).hasSize(1);
         assertThat(client.get(path).value("$.draft")).isNull();

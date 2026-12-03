@@ -22,12 +22,18 @@ vi.mock('@/features/learning/api', () => ({ getRecordArchive: mocks.archive, upd
 vi.mock('@/features/plan/api', () => ({ listPlanTasks: vi.fn() }))
 vi.mock('@/composables/useOnlineStatus', () => ({ useOnlineStatus: () => ({ online: computed(() => mocks.online) }) }))
 vi.mock('@/stores/session', () => ({ useSessionStore: () => ({ username: 'test' }) }))
-vi.mock('@/stores/catalog', () => ({ useCatalogStore: () => ({ load: vi.fn(), error: null, subjects: subjectsFixture, units: unitsFixture, subjectNameOf: () => '操作系统', unitNameOf: () => '讲' }) }))
+vi.mock('@/stores/catalog', () => ({ useCatalogStore: () => ({
+  load: vi.fn(), error: null, units: unitsFixture, subjectNameOf: () => '操作系统', unitNameOf: () => '讲',
+  subjects: [...subjectsFixture, ...['微机原理', '数据库', '数据挖掘', '计算机网络'].map((name, index) => ({
+    id: 21 + index, name, category: '期末课程', enabled: true, sortOrder: index
+  }))]
+}) }))
 vi.mock('@/offline/useOfflineSnapshot', () => ({ useOfflineSnapshotStore: () => ({ load: mocks.cacheLoad, save: mocks.save, get progress() { return mocks.cache } }) }))
 function archiveFixture(record: LearningRecord = learningRecordFixture): RecordArchive {
   const r = { ...record, recordDate: todayIso() }
-  const stats = { learningDays: 1, recordCount: 1, studyMinutes: r.durationMinutes ?? null, missingDurationRecords: r.durationMinutes == null ? 1 : 0, amounts: [{ subjectId: 2, subjectName: '操作系统', unitId: 3, unitName: '讲', amount: r.amount ?? 0 }] }
-  return { stats, months: [{ month: todayIso().slice(0,7), stats, weeks: [{ weekStart: weekStartOf(todayIso()), from: todayIso(), to: todayIso(), stats, days: [{ date: todayIso(), stats, groups: [{ key: 'group', subjectId: 2, subjectName: '操作系统', courseId: 1, title: '操作系统课程', unitId: 3, unitName: '讲', amount: r.amount ?? null, studyMinutes: r.durationMinutes ?? null, missingDurationRecords: stats.missingDurationRecords, records: [r] }] }] }] }] }
+  const subject = { subjectId: r.subjectId ?? 2, subjectName: r.subjectName ?? '操作系统' }
+  const stats = { learningDays: 1, recordCount: 1, studyMinutes: r.durationMinutes ?? null, missingDurationRecords: r.durationMinutes == null ? 1 : 0, amounts: [{ ...subject, unitId: 3, unitName: '讲', amount: r.amount ?? 0 }] }
+  return { stats, months: [{ month: todayIso().slice(0,7), stats, weeks: [{ weekStart: weekStartOf(todayIso()), from: todayIso(), to: todayIso(), stats, days: [{ date: todayIso(), stats, groups: [{ key: 'group', ...subject, courseId: 1, title: subject.subjectName + '课程', unitId: 3, unitName: '讲', amount: r.amount ?? null, studyMinutes: r.durationMinutes ?? null, missingDurationRecords: stats.missingDurationRecords, records: [r] }] }] }] }] }
 }
 const library: CatalogLibrary = { revision: 3, courses: [{ id: 1, key: 'os', direction: 'CS408', branch: '操作系统', title: '操作系统课程', subjectId: 2, unitId: 3, unitName: '讲', totalAmount: 3, completedAmount: 2, recordedAmount: 2, nodes: [{ id: 1, key: 'lesson1', parentKey: null, title: '第一讲', totalAmount: 3, completedAmount: 2, taskIds: [11], sortOrder: 0 }] }], cumulative: [{ direction: 'CS408', subjectId: 2, subjectName: '操作系统', unitId: 3, unitName: '讲', amount: 2 }], unclassified: [] }
 const wrappers: ReturnType<typeof mount>[] = []
@@ -159,14 +165,59 @@ describe('月周日学习记录与目录进度', () => {
     const old = archiveFixture(); old.months[0].weeks[0].days[0].groups[0].title = '过期结果'; resolveOld(old); await flushPromises()
     expect(w.text()).not.toContain('过期结果'); expect(w.text()).toContain('操作系统课程')
   })
+  it('从记录页进入学科范围，继续按分科筛选并查看单次用时', async () => {
+    const w = await render(LearningView)
+    const academic = archiveFixture({ ...learningRecordFixture, subjectId: 22, subjectName: '数据库', content: '复习关系代数', durationMinutes: 25 })
+    mocks.archive.mockResolvedValue(academic)
+    await button(w, '学科').trigger('click')
+    await flushPromises()
+    expect(button(w, '学科').attributes('aria-pressed')).toBe('true')
+    expect(mocks.archive).toHaveBeenLastCalledWith(expect.objectContaining({ subjectIds: [21, 22, 23, 24] }))
+    expect(w.text()).toContain('复习关系代数')
+    expect(w.text()).toContain('本次用时：25 分钟')
+    expect(w.text()).not.toContain('操作系统课程')
+
+    const subjectFilter = w.findAllComponents(ElSelect)[0]
+    subjectFilter.vm.$emit('update:modelValue', 22)
+    subjectFilter.vm.$emit('change', 22)
+    await flushPromises()
+    expect(mocks.archive).toHaveBeenLastCalledWith(expect.objectContaining({ subjectId: 22, subjectIds: [21, 22, 23, 24] }))
+
+    mocks.archive.mockResolvedValue(archiveFixture())
+    await button(w, '全部记录').trigger('click')
+    await flushPromises()
+    expect(mocks.archive).toHaveBeenLastCalledWith({ from: undefined, to: undefined, taskId: undefined, subjectId: undefined })
+    expect(w.text()).toContain('操作系统课程')
+  })
   it('离线记录不显示原始历史或写入入口', async () => {
     mocks.online = false; const w = await render(LearningView)
     expect(mocks.archive).not.toHaveBeenCalled(); expect(w.find('.record-archive').exists()).toBe(false); expect(button(w,'＋ 补记学习').attributes('disabled')).toBeDefined()
   })
-  it('进度首页仅有四个跳转入口，不展示课程内容', async () => {
+  it('进度首页将学科与数学、408并列为学习方向', async () => {
     const w = await render(ProgressView,'/progress')
-    expect(w.findAll('.direction-entry')).toHaveLength(4); expect(w.text()).not.toContain('操作系统课程'); expect(mocks.get).not.toHaveBeenCalled()
+    expect(w.findAll('.direction-entry')).toHaveLength(5); expect(w.text()).not.toContain('操作系统课程'); expect(mocks.get).not.toHaveBeenCalled()
     expect(w.findAll('.direction-entry')[3].attributes('href')).toBe('/progress/CS408')
+    expect(w.get('a[href="/progress/ACADEMIC"]').text()).toContain('学科')
+  })
+  it('学科首页显示四科，进入分科后只展示该科的累计与待归类记录', async () => {
+    const value = structuredClone(library)
+    value.cumulative.push(
+      { direction: 'ACADEMIC', subjectId: 6, subjectName: '计算机网络', unitId: 3, unitName: '题', amount: 2 },
+      { direction: 'ACADEMIC', subjectId: 7, subjectName: '数据库', unitId: 3, unitName: '题', amount: 3 }
+    )
+    value.unclassified = [
+      { ...learningRecordFixture, id: 8, subjectId: 6, subjectName: '计算机网络', content: '网络课课堂例题' },
+      { ...learningRecordFixture, id: 9, subjectId: 7, subjectName: '数据库', content: '数据库课堂例题' }
+    ]
+    mocks.get.mockResolvedValue(value)
+    const home = await render(DirectionView, '/progress/ACADEMIC')
+    expect(home.findAll('.branch-card h3').map(card => card.text())).toEqual(['微机原理', '数据库', '数据挖掘', '计算机网络'])
+    expect(home.text()).not.toContain('操作系统课程')
+    const branch = await render(DirectionView, '/progress/ACADEMIC?branch=计算机网络')
+    expect(branch.get('.cumulative-panel').text()).toContain('计算机网络 2 题')
+    expect(branch.get('.cumulative-panel').text()).not.toContain('数据库')
+    expect(branch.get('.pending-records').text()).toContain('网络课课堂例题')
+    expect(branch.get('.pending-records').text()).not.toContain('数据库课堂例题')
   })
   it('方向到分科再到课程目录，详情不显示学习日期', async () => {
     const w = await render(DirectionView,'/progress/CS408?branch=操作系统&course=1')

@@ -15,6 +15,7 @@ export interface SpinePlayer {
   paused: boolean
   play(): void
   pause(): void
+  stopRendering?(): void
   dispose(): void
   canvas?: HTMLCanvasElement | null
   context?: { gl: WebGLRenderingContext } | null

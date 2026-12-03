@@ -43,7 +43,13 @@ public class TaskController {
     public List<TaskResponse> list(@RequestParam(required = false) Long subjectId,
                                    @RequestParam(required = false) Long stageGoalId,
                                    @RequestParam(required = false) String status) {
-        return taskService.list(subjectId, stageGoalId, status).stream().map(t -> response(t)).toList();
+        var tasks = taskService.list(subjectId, stageGoalId, status);
+        var metadata = taskService.executionMetadata(tasks.stream().map(task -> task.getId()).toList());
+        return tasks.stream().map(task -> {
+            var execution = metadata.get(task.getId());
+            return TaskResponse.from(task, execution != null && execution.sequenceStart() != null,
+                    execution == null ? null : execution.activityMode());
+        }).toList();
     }
 
     @GetMapping("/{id}")

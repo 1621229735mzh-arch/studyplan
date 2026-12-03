@@ -9,10 +9,16 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { isOfflineError, toApiError } from '@/api/http'
+import { invalidateSessionRequests, isOfflineError, toApiError } from '@/api/http'
 import { fetchCurrentUser, login as loginRequest, logout as logoutRequest } from '@/features/account/api'
-import { useOfflineSnapshotStore } from '@/offline/useOfflineSnapshot'
+import { snapshotGeneration, useOfflineSnapshotStore } from '@/offline/useOfflineSnapshot'
 import type { FieldViolation } from '@/types/api'
+import type { CurrentUserResponse } from '@/api/types'
+
+async function prepareOfflineAccount(username: string) {
+  try { await useOfflineSnapshotStore().prepareForUser(username) }
+  catch { console.warn('[session] 本地快照不可用，继续使用在线数据') }
+}
 
 export const useSessionStore = defineStore('session', () => {
   const username = ref<string | null>(null)
@@ -24,6 +30,8 @@ export const useSessionStore = defineStore('session', () => {
   const offlineSession = ref(false)
   const errorMessage = ref<string | null>(null)
   const errorFieldErrors = ref<FieldViolation[]>([])
+  let identityRequest = 0
+  let pendingIdentity: Promise<void> | null = null
 
   const isAuthenticated = computed(() => authenticated.value)
   const displayName = computed(() => username.value ?? '未登录')
@@ -41,36 +49,63 @@ export const useSessionStore = defineStore('session', () => {
 
   /** 401 时由 http 层调用：立即按未登录处理。 */
   function markAnonymous(): void {
+    invalidateSessionRequests()
+    identityRequest++
+    pendingIdentity = null
     applyAnonymous()
+    loading.value = false
     resolved.value = true
   }
 
   function reset(): void {
-    applyAnonymous()
+    markAnonymous()
     resolved.value = false
     clearError()
   }
 
   /** 查询当前身份；resolved 之后默认不重复请求，force=true 时强制刷新。 */
-  async function fetchMe(force = false): Promise<void> {
-    if (resolved.value && !force) {
-      return
+  function fetchMe(force = false): Promise<void> {
+    if (pendingIdentity) return pendingIdentity
+    if (resolved.value && !force) return Promise.resolve()
+    const request = ++identityRequest
+    pendingIdentity = resolveIdentity(request).finally(() => {
+      if (request === identityRequest) pendingIdentity = null
+    })
+    return pendingIdentity
+  }
+
+  async function acceptIdentity(current: CurrentUserResponse, request: number, generation: string): Promise<boolean> {
+    if (request !== identityRequest) return false
+    if (generation !== snapshotGeneration()) {
+      applyAnonymous()
+      return false
     }
+    if (!current.authenticated || !current.username) {
+      applyAnonymous()
+      return false
+    }
+    await prepareOfflineAccount(current.username)
+    if (request !== identityRequest) return false
+    if (username.value !== null && username.value !== current.username) invalidateSessionRequests()
+    username.value = current.username
+    authenticated.value = true
+    offlineSession.value = false
+    return true
+  }
+
+  async function resolveIdentity(request: number): Promise<void> {
     loading.value = true
+    const generation = snapshotGeneration()
     try {
-      const current = await fetchCurrentUser()
-      if (current.authenticated) {
-        username.value = current.username
-        authenticated.value = true
-        offlineSession.value = false
-      } else {
-        applyAnonymous()
-      }
+      await acceptIdentity(await fetchCurrentUser(), request, generation)
     } catch (error) {
+      if (request !== identityRequest) return
       if (isOfflineError(error)) {
         // 离线：允许用本地快照只读查看，用户名取自快照元信息。
         const offline = useOfflineSnapshotStore()
-        await offline.load()
+        try { await offline.load() }
+        catch { if (request === identityRequest) applyAnonymous(); return }
+        if (request !== identityRequest) return
         if (offline.meta !== null && offline.meta.userName) {
           username.value = offline.meta.userName
           authenticated.value = true
@@ -82,37 +117,35 @@ export const useSessionStore = defineStore('session', () => {
         applyAnonymous()
       }
     } finally {
-      resolved.value = true
-      loading.value = false
+      if (request === identityRequest) {
+        resolved.value = true
+        loading.value = false
+      }
     }
   }
 
   /** 登录；失败时保留表单（表单状态在视图里）并返回 false。 */
   async function login(payload: { username: string; password: string }): Promise<boolean> {
+    const request = ++identityRequest
+    pendingIdentity = null
+    invalidateSessionRequests()
+    const generation = snapshotGeneration()
     loading.value = true
     clearError()
     try {
-      const current = await loginRequest(payload)
-      username.value = current.username
-      authenticated.value = true
-      offlineSession.value = false
-      resolved.value = true
-      // 切换账号时清掉上一个账号的离线快照，避免串数据。
-      const offline = useOfflineSnapshotStore()
-      await offline.load()
-      if (offline.meta !== null && offline.meta.userName !== current.username) {
-        await offline.clear()
-      }
-      return true
+      return await acceptIdentity(await loginRequest(payload), request, generation)
     } catch (error) {
+      if (request !== identityRequest) return false
       const apiError = toApiError(error)
       errorMessage.value = apiError.message
       errorFieldErrors.value = apiError.fieldErrors
       applyAnonymous()
-      resolved.value = true
       return false
     } finally {
-      loading.value = false
+      if (request === identityRequest) {
+        loading.value = false
+        resolved.value = true
+      }
     }
   }
 
@@ -122,17 +155,17 @@ export const useSessionStore = defineStore('session', () => {
    * 即使退出接口失败（例如离线），也必须清理本地个人数据；
    * 服务端会话超时后同样会失效。
    */
-  async function logout(): Promise<void> {
+  async function logout(): Promise<{ serverCleared: boolean; snapshotCleared: boolean }> {
+    markAnonymous()
+    clearError()
+    const request = identityRequest
     loading.value = true
     try {
-      await logoutRequest()
-    } catch (error) {
-      console.warn('[session] 退出接口调用失败，仍会清理本地数据', toApiError(error).message)
-    } finally {
       const offline = useOfflineSnapshotStore()
-      await offline.clear()
-      reset()
-      loading.value = false
+      const [server, snapshot] = await Promise.allSettled([logoutRequest(), offline.clear()])
+      return { serverCleared: server.status === 'fulfilled', snapshotCleared: snapshot.status === 'fulfilled' }
+    } finally {
+      if (request === identityRequest) loading.value = false
     }
   }
 

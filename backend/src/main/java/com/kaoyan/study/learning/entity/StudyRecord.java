@@ -33,6 +33,11 @@ public class StudyRecord {
     private String content;
     private String note;
     private String clientToken;
+    private String submissionSignature;
+
+    public String getSubmissionSignature() { return submissionSignature; }
+    public void setSubmissionSignature(String signature) { this.submissionSignature = signature; }
+
     private Long version = 0L;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

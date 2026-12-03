@@ -1,5 +1,6 @@
 package com.kaoyan.study.progress.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.common.exception.*;
 import com.kaoyan.study.learning.dto.StudyRecordView;
 import com.kaoyan.study.learning.service.StudyRecordService;
@@ -18,7 +19,6 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -34,7 +34,8 @@ public class CatalogService {
     private final ReviewWorkspaceService reviews;
     private final JsonMapper json = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT).enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
-    private static final Set<String> DIRECTIONS = Set.of("MATH","ENGLISH","POLITICS","CS408");
+    private static final Set<String> DIRECTIONS = Set.of("MATH","ENGLISH","POLITICS","CS408","ACADEMIC");
+    private static final Set<String> ACADEMIC_SUBJECTS = Set.of("微机原理","数据库","数据挖掘","计算机网络");
     public CatalogService(CatalogMapper mapper, StudyRecordService records, TaskService tasks, SubjectService subjects, StudyUnitService units,TaskActivityService activities,ReviewWorkspaceService reviews) {
         this.mapper=mapper; this.records=records; this.tasks=tasks; this.subjects=subjects; this.units=units; this.activities=activities;
         this.reviews=reviews;
@@ -175,7 +176,9 @@ public class CatalogService {
     private String directionOf(Long subjectId,List<CourseRow> courses) {
         var course=courses.stream().filter(c->c.subjectId().equals(subjectId)).findFirst();
         if(course.isPresent()) return course.get().direction();
-        String name=subjects.get(subjectId).getName();
+        var subject=subjects.get(subjectId);
+        String name=subject.getName();
+        if("期末课程".equals(subject.getCategory()) && ACADEMIC_SUBJECTS.contains(name)) return "ACADEMIC";
         if(name.contains("数学") || name.contains("高数") || name.contains("线代") || name.contains("概率")) return "MATH";
         if(name.contains("英语")) return "ENGLISH";
         if(name.contains("政治")) return "POLITICS";
@@ -212,7 +215,7 @@ public class CatalogService {
         for(var c:doc.courses()) {
             if(c==null) invalid("课程不能为空");
             key(c.key()); text(c.title(),200); text(c.branch(),100);
-            if(!DIRECTIONS.contains(Objects.toString(c.direction(),""))) invalid("direction 须为 MATH、ENGLISH、POLITICS 或 CS408");
+            if(!DIRECTIONS.contains(Objects.toString(c.direction(),""))) invalid("direction 须为 MATH、ENGLISH、POLITICS、CS408 或 ACADEMIC");
             if(!courseKeys.add(c.key())) invalid("课程 key 重复");
             if(c.subjectId()==null || c.unitId()==null) invalid("课程必须指定现有科目和单位");
             subjects.get(c.subjectId()); var unit=units.get(c.unitId()); var old=existingCourses.get(c.key());
@@ -276,8 +279,7 @@ public class CatalogService {
     private String context(Document doc) {
         var ids=doc.courses().stream().flatMap(c->c.nodes().stream()).flatMap(n->n.taskIds().stream()).distinct().sorted().toList();
         String value=json.writeValueAsString(ids.stream().map(tasks::get).toList())+json.writeValueAsString(subjects.list(false))+json.writeValueAsString(units.list(false));
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
-        catch(Exception e) {throw new IllegalStateException(e);}
+        return TextDigest.sha256(value);
     }
     @Transactional
     public Preview preview(String source) {

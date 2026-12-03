@@ -23,6 +23,7 @@ import com.kaoyan.study.settings.dto.SubjectRequest;
 import com.kaoyan.study.settings.entity.StudySettings;
 import com.kaoyan.study.settings.entity.StudyUnit;
 import com.kaoyan.study.settings.entity.Subject;
+import com.kaoyan.study.settings.service.StudyDay;
 import com.kaoyan.study.settings.service.StudySettingsService;
 import com.kaoyan.study.settings.service.StudyUnitService;
 import com.kaoyan.study.settings.service.SubjectService;
@@ -62,6 +63,8 @@ class ReviewFlowIntegrationTest {
     @Autowired
     private ReviewService reviewService;
     @Autowired
+    private StudyDay studyDay;
+    @Autowired
     private TaskService taskService;
     @Autowired
     private StudyRecordService studyRecordService;
@@ -91,7 +94,7 @@ class ReviewFlowIntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         subject = subjectService.create(new SubjectRequest("复习科目-" + suffix, "专业课", null, 0, true));
         unit = studyUnitService.create(new StudyUnitRequest("讲-" + suffix, 0, true));
-        targetDate = LocalDate.now().plusDays(ThreadLocalRandom.current().nextInt(365, 3_650));
+        targetDate = studyDay.today().plusDays(ThreadLocalRandom.current().nextInt(365, 3_650));
     }
 
     @Test
@@ -128,7 +131,7 @@ class ReviewFlowIntegrationTest {
         ReviewItem item = reviewService.addToReview(new ReviewItemCreateRequest(task.getId(), null, null, 20));
 
         setReviewQuota(null);
-        ReviewSuggestionResponse suggestions = reviewService.suggestions(LocalDate.now());
+        ReviewSuggestionResponse suggestions = reviewService.suggestions(studyDay.today());
         assertThat(suggestions.dailyReviewMinutes()).isNull();
         assertThat(suggestions.remainingMinutes()).isNull();
         assertThat(suggestions.warnings()).anyMatch(warning -> warning.contains("复习额度"));
@@ -235,7 +238,7 @@ class ReviewFlowIntegrationTest {
                 .isInstanceOf(BusinessException.class).hasMessageContaining("学习记录");
 
         StudyRecordView source = studyRecordService.create(new StudyRecordCreateRequest(null, subject.getId(),
-                unit.getId(), LocalDate.now(), BigDecimal.ONE, 15, "已学内容", null, null));
+                unit.getId(), studyDay.today(), BigDecimal.ONE, 15, "已学内容", null, null));
         assertThatThrownBy(() -> reviewService.addToReview(
                 new ReviewItemCreateRequest(null, -1L, "错误科目", 10, source.id())))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("科目");
@@ -254,7 +257,7 @@ class ReviewFlowIntegrationTest {
     void futureStudyDoesNotProveContentAlreadyLearned() {
         Task task = newTask("未来补录");
         studyRecordService.create(new StudyRecordCreateRequest(task.getId(), null, null,
-                LocalDate.now().plusDays(1), BigDecimal.ONE, 30, null, null, null));
+                studyDay.today().plusDays(2), BigDecimal.ONE, 30, null, null, null));
         assertThatThrownBy(() -> reviewService.addToReview(new ReviewItemCreateRequest(task.getId(), null, null, 10)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("已经学过");
     }
@@ -293,7 +296,7 @@ class ReviewFlowIntegrationTest {
     }
 
     private void studyOne(Task task, String amount) {
-        studyRecordService.create(new StudyRecordCreateRequest(task.getId(), null, null, LocalDate.now(),
+        studyRecordService.create(new StudyRecordCreateRequest(task.getId(), null, null, studyDay.today(),
                 new BigDecimal(amount), 60, "学习内容", null, null));
     }
 

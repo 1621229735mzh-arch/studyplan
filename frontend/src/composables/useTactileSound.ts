@@ -111,6 +111,36 @@ export function playWaxSeal(): void {
   }
 }
 
+/** 艾尔登风格低频古铜圣咏和弦（用于今日全部任务达成 100% 圆满时） */
+export function playFulfilledChord(): void {
+  const ctx = getAudioContext()
+  if (!ctx) return
+  try {
+    const now = ctx.currentTime
+    const notes: Array<{ freq: number; type: OscillatorType; peak: number; end: number }> = [
+      { freq: 73.42, type: 'triangle', peak: 0.065, end: 1.8 },
+      { freq: 110.0, type: 'sine', peak: 0.055, end: 1.7 },
+      { freq: 146.83, type: 'sine', peak: 0.045, end: 1.55 },
+      { freq: 293.66, type: 'triangle', peak: 0.022, end: 1.25 },
+      { freq: 440.0, type: 'sine', peak: 0.015, end: 1.1 }
+    ]
+    for (const n of notes) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = n.type
+      osc.frequency.setValueAtTime(n.freq, now)
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.linearRampToValueAtTime(n.peak, now + 0.22)
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + n.end)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + n.end + 0.05)
+    }
+  } catch {
+    // 忽略受限环境音频异常
+  }
+}
+
 export function useTactileSound() {
   function toggleSound(): void {
     soundEnabled.value = !soundEnabled.value

@@ -83,6 +83,13 @@ describe('学习记录表单组件', () => {
     const events = wrapper.emitted('submit')!.map(event => event[0] as { clientToken: string })
     expect(events[0].clientToken).toBe(events[1].clientToken)
     expect(events[2].clientToken).not.toBe(events[1].clientToken)
+    const submittedModel = { ...exposed.form }
+    exposed.reset()
+    exposed.fillFrom(submittedModel)
+    await wrapper.vm.$nextTick()
+    exposed.submit()
+    const next = wrapper.emitted('submit')?.[3]?.[0] as { clientToken: string }
+    expect(next.clientToken).not.toBe(events[2].clientToken)
   })
 
   it('提交中不再次发送记录', async () => {

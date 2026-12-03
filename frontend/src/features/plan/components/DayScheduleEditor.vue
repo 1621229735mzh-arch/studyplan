@@ -8,8 +8,8 @@ import { adjustDayPlanItem } from '../api'
 import { quickAddDay } from '../api/workspace'
 import type { DailyPlanItemView, PlanTask } from '../types'
 
-const props = defineProps<{ modelValue: boolean; date: string; item?: DailyPlanItemView | null; tasks: PlanTask[] }>()
-const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [string] }>()
+const props = defineProps<{ modelValue: boolean; date: string; item?: DailyPlanItemView | null; tasks: PlanTask[]; tasksLoading?: boolean; tasksError?: string }>()
+const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [string]; retryTasks: [] }>()
 const catalog = useCatalogStore()
 const { online } = useOnlineStatus()
 const busy = ref(false)
@@ -60,7 +60,14 @@ async function save() {
           <ElFormItem label="单位"><ElSelect v-model="form.unitId" placeholder="选择单位" :disabled="editing || busy"><ElOption v-for="unit in catalog.enabledUnits" :key="unit.id" :label="unit.name" :value="unit.id" /></ElSelect></ElFormItem>
         </div>
       </template>
-      <ElFormItem v-else label="已有任务"><ElSelect v-model="form.existingTaskId" filterable placeholder="搜索学习任务" :disabled="busy"><ElOption v-for="task in tasks.filter(t => t.status === 'ACTIVE')" :key="task.id" :label="`${catalog.subjectNameOf(task.subjectId)} · ${task.title}（${catalog.unitNameOf(task.unitId)}）`" :value="task.id" /></ElSelect></ElFormItem>
+      <ElFormItem v-else label="已有任务">
+        <ElAlert v-if="tasksError" :title="tasksError" type="error" :closable="false">
+          <ElButton text @click="emit('retryTasks')">重试</ElButton>
+        </ElAlert>
+        <ElSelect v-model="form.existingTaskId" filterable placeholder="搜索学习任务" :disabled="busy" :loading="tasksLoading">
+          <ElOption v-for="task in tasks.filter(t => t.status === 'ACTIVE')" :key="task.id" :label="`${catalog.subjectNameOf(task.subjectId)} · ${task.title}（${catalog.unitNameOf(task.unitId)}）`" :value="task.id" />
+        </ElSelect>
+      </ElFormItem>
       <div class="editor-columns">
         <ElFormItem label="当日计划量"><span v-if="confirmationOnly">只确认完成，不设置数量</span><span v-else-if="continued">按内容记录百分比，日期为参考安排</span><span v-else-if="timed">按内容执行，完成量据实记录</span><ElInputNumber v-else v-model="form.amount" :min="editing ? 0 : 0.01" :max="99999999.99" :precision="2" :disabled="busy" /></ElFormItem>
       </div>

@@ -122,10 +122,19 @@ class QuestImportIntegrationTest {
     }
 
     @Test void generatedFinalsDocumentPassesRealCatalogValidation() throws Exception {
+        String text = Files.readString(Path.of("../docs/business/finals-review-plan-20261201.json"));
+        // Canonical subject names are required by the document. Roll this fixture
+        // back so other classes sharing the test database can create their own.
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            verifyFinalsDocument(text);
+        });
+    }
+
+    private void verifyFinalsDocument(String text) {
         for (String name:List.of("微机原理","数据库","数据挖掘","计算机网络")) {
             if (subjects.list(false).stream().noneMatch(s->s.getName().equals(name))) subjects.create(new SubjectRequest(name,"期末课程",null,100,true));
         }
-        String text=Files.readString(Path.of("../docs/business/finals-review-plan-20261201.json"));
         var p=standardImports.preview(text);
         assertThat(p.taskCount()).isEqualTo(48);assertThat(p.dayCount()).isEqualTo(34);assertThat(p.itemCount()).isEqualTo(48);
         assertThat(p.document().days().stream().flatMap(d->d.items().stream()).mapToInt(i->i.estimatedMinutes()).sum()).isEqualTo(2830);

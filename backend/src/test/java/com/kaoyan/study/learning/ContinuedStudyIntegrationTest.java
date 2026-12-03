@@ -2,6 +2,7 @@ package com.kaoyan.study.learning;
 
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.learning.dto.*;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.*;
 import com.kaoyan.study.plan.service.*;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.*;
 class ContinuedStudyIntegrationTest {
     @DynamicPropertySource static void db(DynamicPropertyRegistry r) { MySqlTestSupport.registerDataSource(r); }
     @Autowired PlanImportService imports;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired TaskService tasks;
     @Autowired DailyPlanService daily;
@@ -63,7 +65,7 @@ class ContinuedStudyIntegrationTest {
         imports.confirm(new PlanImportRequest(source,preview.previewToken()));
         ids=new HashMap<>();tasks.list(subjectId,null,null).forEach(t->ids.put(t.getTitle(),t.getId()));
     }
-    List<DayLearningTaskView> snapshots(LocalDate date) { return records.dayTasks(date).stream().filter(t->t.subjectId().equals(subjectId)).toList(); }
+    List<DayLearningTaskView> snapshots(LocalDate date) { return dayLearning.dayTasks(date).stream().filter(t->t.subjectId().equals(subjectId)).toList(); }
     DayLearningTaskView snapshot(String title,LocalDate date) { return snapshots(date).stream().filter(t->t.title().equals(title)).findFirst().orElseThrow(); }
     DayProgressRequest request(String title,LocalDate date,int percent,int minutes) {
         var task=snapshot(title,date);
@@ -72,16 +74,16 @@ class ContinuedStudyIntegrationTest {
     @Test void sessionMinutesStayWithTheirProgressAndRetriesCannotSilentlyChangeTime() {
         var schedule=workspace.read(start,start.plusDays(2),subjectId).entries();
         var request=request("教材1",start,40,45);
-        var first=records.recordDayProgress(request);
+        var first=dayLearning.recordDayProgress(request);
         assertThat(first.durationMinutes()).isEqualTo(45);
         assertThat(first.continuationDelta()).isEqualByComparingTo("40");
-        assertThat(records.recordDayProgress(request).id()).isEqualTo(first.id());
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(start,first.taskId(),40,50,
+        assertThat(dayLearning.recordDayProgress(request).id()).isEqualTo(first.id());
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(start,first.taskId(),40,50,
                 request.revision(),request.clientToken()))).isInstanceOf(BusinessException.class).hasMessageContaining("不同用时");
-        var timeOnly=records.recordDayProgress(request("教材1",start,40,10));
+        var timeOnly=dayLearning.recordDayProgress(request("教材1",start,40,10));
         assertThat(timeOnly.continuationDelta()).isNull();
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("40");
-        var second=records.recordDayProgress(request("教材1",start,100,70));
+        var second=dayLearning.recordDayProgress(request("教材1",start,100,70));
         assertThat(second.continuationDelta()).isEqualByComparingTo("60");
         assertThat(second.durationMinutes()).isEqualTo(70);
         var changed=records.update(first.id(),new StudyRecordUpdateRequest(first.taskId(),null,null,start,null,50,
@@ -116,27 +118,27 @@ class ContinuedStudyIntegrationTest {
                 .continuation().pageRange().endPage()).isEqualTo(27);
         var reference=workspace.read(start,start.plusDays(2),subjectId).entries();
         var request=pageRequest(25,40,UUID.randomUUID().toString());
-        var first=records.recordDayProgress(request);
+        var first=dayLearning.recordDayProgress(request);
         assertThat(first.continuationDelta()).isEqualByComparingTo("33.33");
         assertThat(first.note()).contains("已学完至第25页","印刷25—27页");
         assertThat(first.durationMinutes()).isEqualTo(40);
-        assertThat(records.recordDayProgress(request).id()).isEqualTo(first.id());
-        assertThatThrownBy(()->records.recordDayProgress(pageRequest(26,40,request.clientToken())))
+        assertThat(dayLearning.recordDayProgress(request).id()).isEqualTo(first.id());
+        assertThatThrownBy(()->dayLearning.recordDayProgress(pageRequest(26,40,request.clientToken())))
                 .hasMessageContaining("不同页码");
-        assertThatThrownBy(()->records.recordDayProgress(pageRequest(24,null,UUID.randomUUID().toString())))
+        assertThatThrownBy(()->dayLearning.recordDayProgress(pageRequest(24,null,UUID.randomUUID().toString())))
                 .hasMessageContaining("页码范围");
-        var timeOnly=records.recordDayProgress(pageRequest(25,10,UUID.randomUUID().toString()));
+        var timeOnly=dayLearning.recordDayProgress(pageRequest(25,10,UUID.randomUUID().toString()));
         assertThat(timeOnly.continuationDelta()).isNull();
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("33.33");
         var exact=snapshot("教材1",start);
-        var decimalTimeOnly=records.recordDayProgress(new DayProgressRequest(start,exact.id(),new BigDecimal("33.33"),5,exact.revision(),UUID.randomUUID().toString(),null,null,null,null));
+        var decimalTimeOnly=dayLearning.recordDayProgress(new DayProgressRequest(start,exact.id(),new BigDecimal("33.33"),5,exact.revision(),UUID.randomUUID().toString(),null,null,null,null));
         assertThat(decimalTimeOnly.continuationDelta()).isNull();
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("33.33");
-        var second=records.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString()));
+        var second=dayLearning.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString()));
         assertThat(second.continuationDelta()).isEqualByComparingTo("33.33");
-        assertThatThrownBy(()->records.recordDayProgress(pageRequest(25,10,UUID.randomUUID().toString())))
+        assertThatThrownBy(()->dayLearning.recordDayProgress(pageRequest(25,10,UUID.randomUUID().toString())))
                 .hasMessageContaining("不能降低");
-        var last=records.recordDayProgress(pageRequest(27,null,UUID.randomUUID().toString()));
+        var last=dayLearning.recordDayProgress(pageRequest(27,null,UUID.randomUUID().toString()));
         assertThat(last.continuationDelta()).isEqualByComparingTo("33.34");
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("100");
         records.delete(last.id(),last.version());
@@ -147,11 +149,11 @@ class ContinuedStudyIntegrationTest {
     @Test void pageInputDoesNotInventProgressForMixedTasksAndCannotReplaceLaterRecords() {
         usePageRange("阅读印刷25—27页\n独立完成习题，印刷27—28页");
         assertThat(snapshot("教材1",start).continuation().pageRange()).isNull();
-        assertThatThrownBy(()->records.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString())))
+        assertThatThrownBy(()->dayLearning.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString())))
                 .hasMessageContaining("连续教材阅读范围");
         usePageRange("阅读印刷25—27页");
-        records.recordDayProgress(request("教材1",start.plusDays(1),70,10));
-        assertThatThrownBy(()->records.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString())))
+        dayLearning.recordDayProgress(request("教材1",start.plusDays(1),70,10));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(pageRequest(26,null,UUID.randomUUID().toString())))
                 .hasMessageContaining("后续日期进度");
     }
     @Test void rotationDaysKeepUnscheduledBooksOptionalAndActualRecordsAuthoritative() {
@@ -173,7 +175,7 @@ class ContinuedStudyIntegrationTest {
         assertThat(snapshot("练习1",start.plusDays(1)).continuation().optional()).isTrue();
         var beforePartial=today.today(start.plusDays(1)).taskCounts();
         var stale=request("教材1",start.plusDays(1),60,10);
-        var saved=records.recordDayProgress(request("教材1",start.plusDays(1),40,10));
+        var saved=dayLearning.recordDayProgress(request("教材1",start.plusDays(1),40,10));
         assertThat(saved.amount()).isNull();
         assertThat(saved.continuationDelta()).isEqualByComparingTo("40");
         assertThat(today.today(start.plusDays(1)).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
@@ -182,26 +184,26 @@ class ContinuedStudyIntegrationTest {
         assertThat(snapshot("练习1",start.plusDays(1)).continuation().optional()).isTrue();
         assertThat(snapshot("教材1",start.plusDays(2)).continuation().optional()).isFalse();
         assertThat(snapshot("教材2",start.plusDays(2)).continuation().optional()).isFalse();
-        assertThatThrownBy(()->records.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
         records.delete(saved.id(),saved.version());
         assertThat(snapshot("教材1",start.plusDays(1)).continuation().optional()).isFalse();
         assertThat(snapshot("练习1",start.plusDays(1)).continuation().optional()).isTrue();
         assertThat(snapshots(start.plusDays(2))).extracting(DayLearningTaskView::title).doesNotContain("教材2");
         // Choosing an off-day book remains possible and does not require completing the textbook first.
-        records.recordDayProgress(request("练习1",start,100,10));
+        dayLearning.recordDayProgress(request("练习1",start,100,10));
         assertThat(snapshot("练习2",start).continuation().optional()).isTrue();
         assertThat(snapshots(start.plusDays(10))).extracting(DayLearningTaskView::title).contains("练习2");
     }
     @Test void taskCountsUseConcreteContentsAndCarriedPartialProgress() {
         var baseline=today.today(start).taskCounts();
         var tomorrow=today.today(start.plusDays(1)).taskCounts();
-        records.recordDayProgress(request("教材1",start,40,10));
+        dayLearning.recordDayProgress(request("教材1",start,40,10));
         assertThat(today.today(start).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 baseline.completed(),baseline.inProgress()+1,baseline.remaining()-1));
         // One carried partial content and one newly admitted content, rather than one book group.
         assertThat(today.today(start.plusDays(1)).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 tomorrow.completed(),tomorrow.inProgress()+1,tomorrow.remaining()));
-        var done=records.recordDayProgress(request("教材1",start.plusDays(1),100,10));
+        var done=dayLearning.recordDayProgress(request("教材1",start.plusDays(1),100,10));
         assertThat(today.today(start.plusDays(1)).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 tomorrow.completed()+1,tomorrow.inProgress(),tomorrow.remaining()));
         records.delete(done.id(),done.version());
@@ -210,52 +212,52 @@ class ContinuedStudyIntegrationTest {
     }
     @Test void zeroDaysDoNotAccumulateAndEndDateIsOnlyAReference() {
         assertThat(snapshots(start.plusDays(40))).extracting(DayLearningTaskView::title).containsExactly("教材1","练习1");
-        records.recordDayProgress(request("教材1",start,0,30));
+        dayLearning.recordDayProgress(request("教材1",start,0,30));
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).containsExactly("教材1","练习1");
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(start,ids.get("教材2"),10,1,"stale",UUID.randomUUID().toString())))
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(start,ids.get("教材2"),10,1,"stale",UUID.randomUUID().toString())))
                 .isInstanceOf(BusinessException.class);
     }
     @Test void finishingOnlyOldContentDefersTheNewContentAndKeepsBooksIndependent() {
-        records.recordDayProgress(request("教材1",start,40,30));
+        dayLearning.recordDayProgress(request("教材1",start,40,30));
         assertThat(snapshot("教材1",start.plusDays(1)).remainingMinutes()).isEqualByComparingTo("45");
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).containsExactly("教材1","教材2","练习1");
-        records.recordDayProgress(request("教材1",start.plusDays(1),100,25));
+        dayLearning.recordDayProgress(request("教材1",start.plusDays(1),100,25));
         assertThat(snapshots(start.plusDays(2))).extracting(DayLearningTaskView::title).containsExactly("教材2","练习1");
-        records.recordDayProgress(request("教材2",start.plusDays(2),30,20));
+        dayLearning.recordDayProgress(request("教材2",start.plusDays(2),30,20));
         assertThat(snapshots(start.plusDays(3))).extracting(DayLearningTaskView::title).containsExactly("教材2","教材3","练习1");
         assertThat(snapshot("教材2",start.plusDays(3)).completionPercent()).isEqualByComparingTo("30");
         // Exercise progress does not require the matching textbook chunk.
-        records.recordDayProgress(request("练习1",start,100,15));
-        records.recordDayProgress(request("练习2",start.plusDays(1),50,15));
+        dayLearning.recordDayProgress(request("练习1",start,100,15));
+        dayLearning.recordDayProgress(request("练习2",start.plusDays(1),50,15));
         assertThat(snapshots(start.plusDays(2))).extracting(DayLearningTaskView::title).contains("练习2","练习3");
     }
     @Test void retriesStaleDevicesAndDeleteRecreateAreSafeWithoutInventingQuantity() {
         var stale=request("教材1",start,80,20);
         var req=request("教材1",start,40,30);
-        var record=records.recordDayProgress(req);
+        var record=dayLearning.recordDayProgress(req);
         assertThat(record.amount()).isNull();
         assertThat(record.continuationDelta()).isEqualByComparingTo("40");
         assertThat(workspace.read(start,start,subjectId).months().getFirst().amounts()).isEmpty();
-        assertThat(records.recordDayProgress(req).id()).isEqualTo(record.id());
+        assertThat(dayLearning.recordDayProgress(req).id()).isEqualTo(record.id());
         assertThat(tasks.progress(ids.get("教材1")).completedAmount()).isEqualByComparingTo("0");
-        assertThatThrownBy(()->records.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
         records.delete(record.id(),record.version());
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("0");
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).doesNotContain("教材2");
-        assertThatThrownBy(()->records.recordDayProgress(req)).isInstanceOf(BusinessException.class);
-        records.recordDayProgress(request("教材1",start,40,30));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(req)).isInstanceOf(BusinessException.class);
+        dayLearning.recordDayProgress(request("教材1",start,40,30));
         assertThat(snapshot("教材1",start).revision()).isNotEqualTo(req.revision());
         var response=today.today(start.plusDays(1));
         assertThat(response.sections().stream().flatMap(s->s.tasks().stream()).filter(t->t.id().equals(ids.get("教材1"))).findFirst().orElseThrow().continuation().title()).isEqualTo("教材");
     }
     @Test void completedTodayStaysVisibleUntilTomorrowAndPercentUsesAllDates() {
-        records.recordDayProgress(request("教材1",start,40,10));
-        records.recordDayProgress(request("教材1",start.plusDays(1),60,10));
+        dayLearning.recordDayProgress(request("教材1",start,40,10));
+        dayLearning.recordDayProgress(request("教材1",start.plusDays(1),60,10));
         assertThat(snapshot("教材1",start.plusDays(1)).completionPercent()).isEqualByComparingTo("60");
-        records.recordDayProgress(request("教材1",start.plusDays(1),100,10));
+        dayLearning.recordDayProgress(request("教材1",start.plusDays(1),100,10));
         assertThat(snapshot("教材1",start.plusDays(1)).completionPercent()).isEqualByComparingTo("100");
         assertThat(snapshots(start.plusDays(2))).extracting(DayLearningTaskView::title).doesNotContain("教材1");
-        assertThatThrownBy(()->records.recordDayProgress(request("教材1",start,80,10))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(request("教材1",start,80,10))).isInstanceOf(BusinessException.class);
     }
     @Test void strictImportAndReferenceScheduleKeepTheStreamConsistent() {
         for (String bad:List.of(source.replace("\"schemaVersion\":5","\"schemaVersion\":4"),
@@ -270,7 +272,7 @@ class ContinuedStudyIntegrationTest {
         assertThatThrownBy(()->tasks.delete(ids.get("教材1"))).isInstanceOf(BusinessException.class);
     }
     @Test void recordEditingKeepsPercentageAndCannotBypassAdmission() {
-        var record=records.recordDayProgress(request("教材1",start,40,30));
+        var record=dayLearning.recordDayProgress(request("教材1",start,40,30));
         var changed=records.update(record.id(),new StudyRecordUpdateRequest(record.taskId(),null,null,start,null,35,"函数定义",null,record.version()));
         assertThat(changed.continuationDelta()).isEqualByComparingTo("40");
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("40");
@@ -284,14 +286,14 @@ class ContinuedStudyIntegrationTest {
                 .isInstanceOf(BusinessException.class);
     }
     @Test void sameBookConcurrentChangesRejectOneStaleSnapshot() throws Exception {
-        records.recordDayProgress(request("教材1",start,40,20));
+        dayLearning.recordDayProgress(request("教材1",start,40,20));
         var day=start.plusDays(1);
         var first=request("教材1",day,100,10);var second=request("教材2",day,30,10);
         var startTogether=new java.util.concurrent.CountDownLatch(1);
         try (var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
             java.util.function.Function<DayProgressRequest,java.util.concurrent.Callable<Boolean>> action=req->()->{
                 startTogether.await();
-                try { records.recordDayProgress(req); return true; }
+                try { dayLearning.recordDayProgress(req); return true; }
                 catch (BusinessException stale) { return false; }
             };
             var a=executor.submit(action.apply(first)); var b=executor.submit(action.apply(second));startTogether.countDown();
@@ -315,10 +317,10 @@ class ContinuedStudyIntegrationTest {
         daily.adjust(start,dayItem.id(),new DailyItemAdjustRequest(null,dayItem.version(),"无需计时",null));
         assertThat(snapshot("教材1",start).remainingMinutes()).isNull();
         var req=new DayProgressRequest(start,ids.get("教材1"),100,null,snapshot("教材1",start).revision(),UUID.randomUUID().toString());
-        var record=records.recordDayProgress(req);
+        var record=dayLearning.recordDayProgress(req);
         assertThat(record.durationMinutes()).isNull();
         assertThat(record.continuationDelta()).isEqualByComparingTo("100");
-        assertThat(records.recordDayProgress(req).id()).isEqualTo(record.id());
+        assertThat(dayLearning.recordDayProgress(req).id()).isEqualTo(record.id());
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).contains("教材2").doesNotContain("教材1");
         records.delete(record.id(),record.version());
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).contains("教材1").doesNotContain("教材2");
@@ -327,17 +329,17 @@ class ContinuedStudyIntegrationTest {
     @Test void finishingTodayImmediatelyOffersNextContentAndAllowsMultipleChunks() {
         var referenceBefore=workspace.read(start,start.plusDays(2),subjectId);
         var baseline=today.today(start).taskCounts();
-        records.recordDayProgress(request("教材1",start,100,0));
+        dayLearning.recordDayProgress(request("教材1",start,100,0));
         assertThat(today.today(start).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 baseline.completed()+1,baseline.inProgress(),baseline.remaining()-1));
         assertThat(snapshots(start)).extracting(DayLearningTaskView::title).containsExactly("教材1","教材2","练习1");
         assertThat(snapshot("教材2",start).continuation().referenceDate()).isEqualTo(start.plusDays(1));
         assertThat(snapshot("教材2",start).continuation().optional()).isTrue();
         assertThat(snapshot("教材2",start).completionPercent()).isEqualByComparingTo("0");
-        records.recordDayProgress(request("教材2",start,100,0));
+        dayLearning.recordDayProgress(request("教材2",start,100,0));
         assertThat(snapshots(start)).extracting(DayLearningTaskView::title).containsExactly("教材1","教材2","教材3","练习1");
-        var last=records.recordDayProgress(request("教材3",start,100,0));
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(start,last.taskId(),100,0,
+        var last=dayLearning.recordDayProgress(request("教材3",start,100,0));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(start,last.taskId(),100,0,
                 snapshot("教材3",start).revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).containsExactly("练习1");
         assertThat(workspace.read(start,start.plusDays(2),subjectId).entries())
@@ -346,8 +348,8 @@ class ContinuedStudyIntegrationTest {
     }
 
     @Test void earlyPartialContentContinuesTomorrowWithoutWaitingForReferenceDate() {
-        records.recordDayProgress(request("教材1",start,100,0));
-        records.recordDayProgress(request("教材2",start,30,0));
+        dayLearning.recordDayProgress(request("教材1",start,100,0));
+        dayLearning.recordDayProgress(request("教材2",start,30,0));
         assertThat(snapshot("教材2",start).continuation().optional()).isFalse();
         assertThat(snapshots(start)).extracting(DayLearningTaskView::title).doesNotContain("教材3");
         assertThat(snapshots(start.plusDays(1))).extracting(DayLearningTaskView::title).containsExactly("教材2","教材3","练习1");
@@ -355,23 +357,23 @@ class ContinuedStudyIntegrationTest {
     }
 
     @Test void unfinishedRemaindersMustBeFinishedBeforeContinuingAgainToday() {
-        records.recordDayProgress(request("教材1",start,40,0));
+        dayLearning.recordDayProgress(request("教材1",start,40,0));
         var tomorrow=start.plusDays(1);
-        records.recordDayProgress(request("教材2",tomorrow,100,0));
+        dayLearning.recordDayProgress(request("教材2",tomorrow,100,0));
         assertThat(snapshots(tomorrow)).extracting(DayLearningTaskView::title).doesNotContain("教材3");
-        records.recordDayProgress(request("教材1",tomorrow,100,0));
+        dayLearning.recordDayProgress(request("教材1",tomorrow,100,0));
         assertThat(snapshots(tomorrow)).extracting(DayLearningTaskView::title).contains("教材3");
     }
 
     @Test void deletingEarlyCompletionReopensOldContentWithoutChangingLaterRecordIdentity() {
-        var first=records.recordDayProgress(request("教材1",start,100,0));
-        var second=records.recordDayProgress(request("教材2",start,30,0));
+        var first=dayLearning.recordDayProgress(request("教材1",start,100,0));
+        var second=dayLearning.recordDayProgress(request("教材2",start,30,0));
         var stale=request("教材2",start,60,0);
         records.delete(first.id(),first.version());
         assertThat(snapshot("教材1",start).completionPercent()).isEqualByComparingTo("0");
         assertThat(snapshot("教材2",start).completionPercent()).isEqualByComparingTo("30");
         assertThat(snapshots(start)).extracting(DayLearningTaskView::title).doesNotContain("教材3");
-        assertThatThrownBy(()->records.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
         assertThat(records.update(second.id(),new StudyRecordUpdateRequest(second.taskId(),null,null,start,null,0,
                 "保留原第二段记录",null,second.version())).taskId()).isEqualTo(ids.get("教材2"));
     }
@@ -387,7 +389,7 @@ class ContinuedStudyIntegrationTest {
         return tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(doc);
     }
     @Test void catalogReadsOriginalPercentagesWithoutQuantityOrScheduleWritesAndImportIsIdempotent() {
-        var learned=records.recordDayProgress(request("教材1",start,40,0));
+        var learned=dayLearning.recordDayProgress(request("教材1",start,40,0));
         var original=records.list(null,null,null,null);
         var schedule=workspace.read(start,start.plusDays(2),subjectId).entries();
         String key="content-"+UUID.randomUUID();
@@ -412,8 +414,8 @@ class ContinuedStudyIntegrationTest {
     @Test void catalogRecalculatesPartialCompletionAndDeletionWithoutASecondCompletionFact() {
         String key="content-"+UUID.randomUUID();
         catalog.confirm(catalog.preview(catalogJson(contentCatalog(key))).previewToken());
-        var first=records.recordDayProgress(request("教材1",start,100,0));
-        records.recordDayProgress(request("教材2",start,30,0));
+        var first=dayLearning.recordDayProgress(request("教材1",start,100,0));
+        dayLearning.recordDayProgress(request("教材2",start,30,0));
         var course=catalog.library().courses().stream().filter(c->c.key().equals(key)).findFirst().orElseThrow();
         assertThat(course.contentCounts()).isEqualTo(new com.kaoyan.study.progress.dto.CatalogContracts.ContentCounts(3,1,1,1));
         records.delete(first.id(),first.version());

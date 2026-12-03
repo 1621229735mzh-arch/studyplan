@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import NumberTicker from '@/components/NumberTicker.vue'
 import type { ReviewTotals } from '../workspace'
 defineProps<{ totals: ReviewTotals }>()
 </script>
 <template>
   <dl class="review-totals" aria-label="复习概览">
-    <div><dt>纳入复习</dt><dd>{{ totals.itemCount }}<small>项内容</small></dd></div>
-    <div><dt>已完整复习过</dt><dd>{{ totals.reviewedItems }}<small>项内容</small></dd></div>
-    <div><dt>累计完成复习</dt><dd>{{ totals.completedReviews }}<small>次</small></dd></div>
-    <div><dt>复习天数</dt><dd>{{ totals.reviewDays }}<small>天</small></dd></div>
+    <div><dt>纳入复习</dt><dd><NumberTicker :value="totals.itemCount" /><small>项内容</small></dd></div>
+    <div><dt>已完整复习过</dt><dd><NumberTicker :value="totals.reviewedItems" /><small>项内容</small></dd></div>
+    <div><dt>累计完成复习</dt><dd><NumberTicker :value="totals.completedReviews" /><small>次</small></dd></div>
+    <div><dt>复习天数</dt><dd><NumberTicker :value="totals.reviewDays" /><small>天</small></dd></div>
   </dl>
 </template>
 <style scoped>

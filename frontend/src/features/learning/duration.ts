@@ -1,7 +1,10 @@
+import { academicSubjects } from '@/features/settings/academicSubjects'
+
 /** Match the subject affiliation, never the task's free-text title. */
-export function canRecordMathDuration(subjectName?: string | null, activityMode?: string | null): boolean {
-  return !!subjectName && ['数学', '高数', '高等数学', '线代', '线性代数', '概率'].some(name => subjectName.includes(name))
-    && !['CHECK_ONLY', 'COUNT_REVIEW', 'RECAP'].includes(activityMode ?? '')
+export function canRecordStudyDuration(subjectName?: string | null, activityMode?: string | null): boolean {
+  if (!subjectName || activityMode === 'CHECK_ONLY' || activityMode === 'COUNT_REVIEW') return false
+  if (academicSubjects.includes(subjectName)) return true
+  return activityMode !== 'RECAP' && ['数学', '高数', '高等数学', '线代', '线性代数', '概率'].some(name => subjectName.includes(name))
 }
 
 export function durationError(minutes?: number | null, allowLegacyZero = false): string | null {

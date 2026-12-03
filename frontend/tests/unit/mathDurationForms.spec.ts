@@ -59,6 +59,20 @@ describe.each([['今日补记', RecordForm], ['记录页', RecordEditorForm]] as
     form.fillFrom({ ...model, durationMinutes: 0 }); form.submit()
     expect((wrapper.emitted('submit')![0][0] as { model: LearningRecordFormModel }).model.durationMinutes).toBe(0)
   })
+  it('四科复盘可以补记或编辑实际分钟，完成量仍为空', async () => {
+    const { wrapper, form } = page()
+    await wrapper.setProps({ tasks: [{ ...task, subjectName: '数据库', activityMode: 'RECAP' }] })
+    form.fillFrom({ ...model, amount: null }); await flushPromises()
+    await wrapper.findAll('button').find(b => b.text() === '手填分钟')!.trigger('click')
+    wrapper.findComponent(LearningDurationInput).vm.$emit('update:modelValue', 18)
+    await wrapper.vm.$nextTick(); form.submit()
+    expect((wrapper.emitted('submit')![0][0] as { model: LearningRecordFormModel }).model).toMatchObject({ amount: null, durationMinutes: 18 })
+    await wrapper.setProps({ mode: 'edit' })
+    form.fillFrom({ ...model, amount: null, durationMinutes: 18 }); await wrapper.vm.$nextTick()
+    wrapper.findComponent(LearningDurationInput).vm.$emit('update:modelValue', null)
+    await wrapper.vm.$nextTick(); form.submit()
+    expect((wrapper.emitted('submit')![1][0] as { model: LearningRecordFormModel }).model).toMatchObject({ amount: null, durationMinutes: null })
+  })
 })
 
 it('接续记录修改用时保留百分比增量，计划外数学也能填写', async () => {

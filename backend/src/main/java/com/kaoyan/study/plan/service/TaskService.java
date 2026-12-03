@@ -54,6 +54,12 @@ public class TaskService {
         return taskMapper.findAll(subjectId, stageGoalId, status);
     }
 
+    public java.util.Map<Long, TaskMapper.ExecutionMetadata> executionMetadata(java.util.Collection<Long> taskIds) {
+        if (taskIds.isEmpty()) return java.util.Map.of();
+        return taskMapper.findExecutionMetadata(taskIds).stream().collect(java.util.stream.Collectors.toMap(
+                TaskMapper.ExecutionMetadata::taskId, java.util.function.Function.identity()));
+    }
+
     public Task get(Long id) {
         Task task = taskMapper.findById(id);
         if (task == null) {

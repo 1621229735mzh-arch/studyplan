@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { resolvePortraitBackdrop } from '@/characters/backgrounds'
 import { characterBase, loadPortraits, randomPortrait, type Portrait } from '@/characters/catalog'
 import { autoFitSpinePlayerViewport } from '@/characters/framing'
 import { loadSpineRuntime, type SpinePlayer } from '@/characters/runtime'
 
-const props = withDefaults(defineProps<{ pageTitle?: string; refreshKey?: string }>(), { pageTitle: '今日', refreshKey: '/' })
+const props = withDefaults(defineProps<{ pageTitle?: string; refreshKey?: string; active?: boolean }>(), {
+  pageTitle: '今日', refreshKey: '/', active: true
+})
 const host = ref<HTMLElement | null>(null)
 const portrait = shallowRef<Portrait>()
 const backdrop = computed(() => resolvePortraitBackdrop(portrait.value))
@@ -20,25 +22,58 @@ const paused = ref(false)
 const motionCount = ref(0)
 const animationName = ref('loading')
 const label = computed(() => portrait.value ? [portrait.value.character, portrait.value.costume, portrait.value.variant].filter(Boolean).join(' · ') : '人物立绘')
-let entries: Portrait[] = []
 let player: SpinePlayer | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
+let loadTimer: ReturnType<typeof setTimeout> | undefined
+let frameId: number | undefined
+let lastFrame: number | undefined
 let observer: IntersectionObserver | undefined
-let inView = true
+let inView = false
+let portraitPending = true
 let generation = 0
 let disposed = false
+const frameInterval = 1000 / 30
+const portraitDelay = 180
 const released = new WeakSet<SpinePlayer>()
 function release(instance: SpinePlayer | undefined) {
   if (instance && !released.has(instance)) { released.add(instance); instance.dispose() }
 }
 function clearTimer() { clearTimeout(timer); timer = undefined }
+function canRender() { return props.active && inView && !document.hidden }
+function renderFrame(now: number) {
+  frameId = undefined
+  if (!player || !canRender()) return
+  if (lastFrame === undefined || now - lastFrame >= frameInterval - 1) {
+    lastFrame = now
+    player.drawFrame?.(false)
+  }
+  startRendering()
+}
+function startRendering() {
+  if (frameId === undefined && player?.stopRendering && player.drawFrame && canRender()) {
+    frameId = requestAnimationFrame(renderFrame)
+  }
+}
+function stopRendering() {
+  if (frameId !== undefined) cancelAnimationFrame(frameId)
+  frameId = lastFrame = undefined
+}
+function clearLoadTimer() { clearTimeout(loadTimer); loadTimer = undefined }
+function schedulePortrait() {
+  if (!portraitPending || loadTimer !== undefined || !canRender()) return
+  // Leave the page's first paint and quick successive navigations ahead of the large assets.
+  loadTimer = setTimeout(() => {
+    loadTimer = undefined
+    if (canRender()) void nextPortrait()
+  }, portraitDelay)
+}
 function scheduleMotion() {
   clearTimer()
-  if (!portrait.value?.motion || !ready.value || !player || player.paused || !inView || document.hidden) return
+  if (!portrait.value?.motion || !ready.value || !player || player.paused || !canRender()) return
   timer = setTimeout(playMotion, 5000)
 }
 function playMotion() {
-  if (!ready.value || !player || !portrait.value?.motion || !inView || document.hidden) return
+  if (!ready.value || !player || !portrait.value?.motion || !canRender()) return
   clearTimer()
   animationName.value = 'motion'
   motionCount.value++
@@ -47,14 +82,23 @@ function playMotion() {
   player.play()
 }
 function syncVisibility() {
-  if (!player || !ready.value) return
-  paused.value = document.hidden || !inView
-  if (paused.value) { clearTimer(); player.pause() }
-  else { player.play(); scheduleMotion() }
+  paused.value = !canRender()
+  if (paused.value) {
+    clearLoadTimer()
+    clearTimer()
+    stopRendering()
+    if (ready.value && player && !player.paused) player.pause()
+    return
+  }
+  schedulePortrait()
+  if (ready.value && player?.paused) { player.play(); scheduleMotion() }
+  startRendering()
 }
-async function nextPortrait() {
-  const version = ++generation
+function resetPortrait() {
+  generation++
+  clearLoadTimer()
   clearTimer()
+  stopRendering()
   release(player)
   player = undefined
   ready.value = false
@@ -63,15 +107,26 @@ async function nextPortrait() {
   animationName.value = 'loading'
   motionCount.value = 0
   host.value?.replaceChildren()
+}
+function requestPortrait(immediate = false) {
+  resetPortrait()
+  portraitPending = true
+  if (immediate && canRender()) void nextPortrait()
+  else schedulePortrait()
+}
+async function nextPortrait() {
+  portraitPending = false
+  const version = generation
   try {
-    entries = await loadPortraits()
+    const entries = await loadPortraits()
     if (disposed || version !== generation) return
+    if (!canRender()) { portraitPending = true; return }
     const selected = randomPortrait(entries, portrait.value?.id)
     if (!selected) throw new Error('没有可用立绘')
-    portrait.value = selected
     const runtime = await loadSpineRuntime(selected.runtime)
-    await nextTick()
     if (disposed || version !== generation || !host.value) return
+    if (!canRender()) { portraitPending = true; return }
+    portrait.value = selected
     const container = document.createElement('div')
     container.style.cssText = 'width:100%;height:100%'
     host.value.append(container)
@@ -92,12 +147,12 @@ async function nextPortrait() {
           animationName.value = selected.animation
           scheduleMotion()
         } })
-        loaded.play()
         // The runtime sets animation & viewport right after success; auto-fit before first paint, then sync visibility.
         queueMicrotask(() => {
           if (disposed || version !== generation) return
-          autoFitSpinePlayerViewport(loaded)
+          if (canRender()) autoFitSpinePlayerViewport(loaded)
           syncVisibility()
+          scheduleMotion()
         })
       },
       error(instance: SpinePlayer) {
@@ -105,14 +160,20 @@ async function nextPortrait() {
         if (disposed || version !== generation) return
         player = undefined
         clearTimer()
+        stopRendering()
         ready.value = false
         loading.value = false
         failed.value = true
       }
     })
+    // Both shipped Spine versions keep drawing after pause(). Own the frame
+    // loop so hidden stages do no recurring WebGL work and visible ones run at 30 fps.
+    player.stopRendering?.()
+    startRendering()
   } catch {
     if (disposed || version !== generation) return
     clearTimer()
+    stopRendering()
     release(player)
     player = undefined
     loading.value = false
@@ -121,19 +182,21 @@ async function nextPortrait() {
 }
 onMounted(() => {
   document.addEventListener('visibilitychange', syncVisibility)
-  observer = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; syncVisibility() })
-  if (host.value) observer.observe(host.value)
-  void nextPortrait()
+  if (typeof IntersectionObserver !== 'undefined' && host.value) {
+    observer = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; syncVisibility() })
+    observer.observe(host.value)
+  } else {
+    inView = true
+    syncVisibility()
+  }
 })
-watch(() => props.refreshKey, () => { if (!disposed) void nextPortrait() })
+watch(() => props.refreshKey, () => requestPortrait())
+watch(() => props.active, syncVisibility)
 onBeforeUnmount(() => {
   disposed = true
-  generation++
-  clearTimer()
   observer?.disconnect()
   document.removeEventListener('visibilitychange', syncVisibility)
-  release(player)
-  player = undefined
+  resetPortrait()
 })
 </script>
 
@@ -146,6 +209,29 @@ onBeforeUnmount(() => {
       <polyline points="2,10 2,2 10,2" /><polyline points="90,2 98,2 98,10" />
       <polyline points="2,90 2,98 10,98" /><polyline points="90,98 98,98 98,90" />
     </svg>
+    <div class="character-stage__lamp" aria-hidden="true">
+      <svg viewBox="0 0 180 34" fill="none" class="character-stage__lamp-svg" focusable="false">
+        <defs>
+          <linearGradient id="brass-lamp-hood" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f2d699" />
+            <stop offset="32%" stop-color="#b9914e" />
+            <stop offset="76%" stop-color="#694d22" />
+            <stop offset="100%" stop-color="#3a2810" />
+          </linearGradient>
+          <linearGradient id="brass-lamp-glow" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#ffdc96" stop-opacity="0.1" />
+            <stop offset="50%" stop-color="#fff4cf" stop-opacity="0.96" />
+            <stop offset="100%" stop-color="#ffdc96" stop-opacity="0.1" />
+          </linearGradient>
+        </defs>
+        <path d="M58 28 C58 14, 62 11, 70 11 L110 11 C118 11, 122 14, 122 28" stroke="#856534" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M58 28 C58 14, 62 11, 70 11 L110 11 C118 11, 122 14, 122 28" stroke="#dfbe7b" stroke-width="0.9" stroke-opacity="0.7" stroke-linecap="round" />
+        <rect x="28" y="13" width="124" height="10" rx="5" fill="url(#brass-lamp-hood)" stroke="#24180a" stroke-width="1.2" />
+        <circle cx="26" cy="18" r="3.4" fill="url(#brass-lamp-hood)" stroke="#24180a" stroke-width="1" />
+        <circle cx="154" cy="18" r="3.4" fill="url(#brass-lamp-hood)" stroke="#24180a" stroke-width="1" />
+        <rect x="36" y="21.5" width="108" height="2.4" rx="1.2" fill="url(#brass-lamp-glow)" />
+      </svg>
+    </div>
     <div class="character-stage__figure">
       <div ref="host" class="character-stage__player" role="button" tabindex="0" :aria-label="`播放${label}的动作`"
         :aria-disabled="!ready || !portrait?.motion" data-testid="character-player" :data-ready="ready" :data-paused="paused"
@@ -153,10 +239,13 @@ onBeforeUnmount(() => {
         @click="playMotion" @keydown.enter.prevent="playMotion" @keydown.space.prevent="playMotion" />
     </div>
     <div class="character-stage__atmosphere" aria-hidden="true">
+      <span class="character-stage__lamp-cone" />
+      <span class="character-stage__glaze" />
+      <span :key="`${portrait?.id ?? 'init'}-${backdropSrc}`" class="character-stage__relight" />
       <i v-for="n in 7" :key="n" class="dust-mote" :class="`dust-mote--${n}`" />
     </div>
     <p v-if="loading || failed" class="character-stage__message" role="status">{{ failed ? '立绘暂时无法显示，请点击下方铭牌重试' : '正在载入立绘…' }}</p>
-    <button type="button" class="character-stage__caption character-stage__next" aria-label="点击人物铭牌切换下一位立绘" title="点击切换下一位立绘" @click="nextPortrait">
+    <button type="button" class="character-stage__caption character-stage__next" aria-label="点击人物铭牌切换下一位立绘" title="点击切换下一位立绘" @click="requestPortrait(true)">
       <span class="character-stage__en">{{ pageTitle }} · CHARACTER</span>
       <strong>{{ label }}</strong>
     </button>
@@ -167,9 +256,9 @@ onBeforeUnmount(() => {
 /* 霍格沃茨城堡走廊油画风：上方独立暗鎏金雕花油画框 + 石壁留白缝 + 下方独立铆钉古铜画廊铭牌 */
 .character-stage {
   position: sticky;
-  top: 50px;
-  height: calc(100vh - 64px);
-  height: calc(100dvh - 64px);
+  top: 56px;
+  height: calc(100vh - 70px);
+  height: calc(100dvh - 70px);
   min-height: 560px;
   max-height: 850px;
   border: 0;
@@ -233,6 +322,26 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* 博物馆实体做旧黄铜鹅颈壁灯（Museum Picture Light，挂于画框顶梁中央） */
+.character-stage__lamp {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 158px;
+  height: 30px;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.92));
+}
+
+.character-stage__lamp-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
 /* Spine 立绘精准对齐上方霍格沃茨暗鎏金油画框真实内窗开孔（x: 15.2%, y: 10.4%） */
 .character-stage__figure {
   position: absolute;
@@ -243,7 +352,29 @@ onBeforeUnmount(() => {
   z-index: 1;
 }
 
-/* 画廊壁灯暖顶光 + 画框内凹景深暗影 + 极轻量悬浮金尘微粒（《霍格沃茨之遗》活画廊氛围） */
+@keyframes kaoyanGalleryLampBreath {
+  0%,
+  100% {
+    opacity: 0.76;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes kaoyanGalleryRelight {
+  0% {
+    opacity: 0.62;
+  }
+  42% {
+    opacity: 0.14;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 画廊壁灯暖顶光 + 细微油画布釉面融合 + 底部暗角托影（消除现代立绘“悬浮贴纸感”） */
 .character-stage__atmosphere {
   position: absolute;
   top: calc((100% - 92px) * 0.088);
@@ -253,12 +384,51 @@ onBeforeUnmount(() => {
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
-  background: radial-gradient(ellipse 76% 28% at 50% 0%, rgba(246, 218, 158, 0.15) 0%, rgba(212, 174, 108, 0.04) 56%, transparent 100%);
+  background:
+    linear-gradient(180deg, rgba(12, 8, 5, 0.24) 0%, transparent 18%, transparent 74%, rgba(8, 6, 5, 0.66) 100%),
+    radial-gradient(ellipse 96% 88% at 50% 44%, transparent 56%, rgba(8, 6, 5, 0.56) 100%);
   box-shadow:
-    inset 0 20px 26px rgba(6, 5, 4, 0.52),
-    inset 0 -24px 30px rgba(6, 5, 4, 0.62),
-    inset 14px 0 22px rgba(6, 5, 4, 0.42),
-    inset -14px 0 22px rgba(6, 5, 4, 0.42);
+    inset 0 22px 28px rgba(5, 4, 3, 0.58),
+    inset 0 -28px 34px rgba(5, 4, 3, 0.72),
+    inset 16px 0 24px rgba(5, 4, 3, 0.48),
+    inset -16px 0 24px rgba(5, 4, 3, 0.48);
+}
+
+/* 乔治·德·拉·图尔式画廊壁灯扇形暖琥珀光锥 */
+.character-stage__lamp-cone {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 84% 38% at 50% -2%, rgba(252, 224, 158, 0.24) 0%, rgba(226, 182, 108, 0.08) 54%, transparent 100%),
+    conic-gradient(from 180deg at 50% -8%, transparent 136deg, rgba(248, 214, 146, 0.09) 168deg, rgba(255, 232, 178, 0.14) 180deg, rgba(248, 214, 146, 0.09) 192deg, transparent 224deg);
+  mix-blend-mode: screen;
+  animation: kaoyanGalleryLampBreath 7.6s ease-in-out infinite;
+  transition: filter 220ms ease;
+}
+
+.character-stage:has(.character-stage__caption:hover) .character-stage__lamp-cone {
+  filter: brightness(1.22);
+}
+
+/* 极轻油画亚麻肌理与旧光油暖釉（极低混合度，保留人物清晰辨识同时融入古典画布） */
+.character-stage__glaze {
+  position: absolute;
+  inset: 0;
+  background-image:
+    var(--kaoyan-oil-linen),
+    linear-gradient(155deg, rgba(240, 206, 142, 0.08) 0%, transparent 48%, rgba(30, 18, 28, 0.12) 100%);
+  background-size: 6px 6px, 100% 100%;
+  mix-blend-mode: soft-light;
+  opacity: 0.42;
+}
+
+/* 切换立绘时的纯 CSS 壁灯微暗再重燃仪式（零额外 JS 定时器） */
+.character-stage__relight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(20, 14, 10, 0.54) 0%, rgba(6, 5, 4, 0.86) 100%);
+  opacity: 0;
+  animation: kaoyanGalleryRelight 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes kaoyanDustFloat {
@@ -307,6 +477,7 @@ onBeforeUnmount(() => {
   height: 78px;
   width: calc(100% - 20px);
   z-index: 3;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -326,12 +497,40 @@ onBeforeUnmount(() => {
   transition: filter 180ms ease, transform 160ms ease;
 }
 
+.character-stage__caption::after {
+  content: '';
+  position: absolute;
+  inset: 6px auto 6px -62%;
+  width: 44%;
+  transform: skewX(-24deg) translateX(0);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 240, 198, 0.12) 32%, rgba(252, 228, 168, 0.34) 50%, rgba(255, 240, 198, 0.12) 68%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
 .character-stage__caption:hover {
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
   filter:
-    brightness(1.10)
-    drop-shadow(0 12px 22px rgba(0, 0, 0, 0.94))
-    drop-shadow(0 4px 8px rgba(0, 0, 0, 0.86));
+    brightness(1.13)
+    drop-shadow(0 13px 24px rgba(0, 0, 0, 0.94))
+    drop-shadow(0 4px 10px rgba(212, 174, 108, 0.18));
+}
+
+.character-stage__caption:hover::after {
+  transform: skewX(-24deg) translateX(400%);
+  opacity: 1;
+}
+
+.character-stage__caption:hover .character-stage__en {
+  color: #f0d79e;
+}
+
+.character-stage__caption:hover .character-stage__en::before,
+.character-stage__caption:hover .character-stage__en::after {
+  background: #fff0c2;
+  border-color: #fff6d8;
+  box-shadow: 0 0 8px rgba(244, 206, 122, 0.88);
 }
 
 .character-stage__caption:active {
@@ -339,6 +538,12 @@ onBeforeUnmount(() => {
   filter:
     brightness(0.96)
     drop-shadow(0 6px 12px rgba(0, 0, 0, 0.88));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-stage__caption::after {
+    display: none;
+  }
 }
 
 .character-stage__caption:focus-visible {
@@ -367,6 +572,7 @@ onBeforeUnmount(() => {
   background: #8e6c3c;
   border: 1px solid #d4b47a;
   flex-shrink: 0;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .character-stage__caption strong {

@@ -31,9 +31,13 @@ public interface TaskSequenceMapper {
     int startDailyPractice(Long taskId, LocalDate from);
 
     @Select("""
+        <script>
         SELECT t.id AS task_id,t.subject_id,t.title,u.name AS unit_name,t.version
         FROM task_sequence s JOIN task t ON t.id=s.task_id JOIN study_unit u ON u.id=t.unit_id
-        WHERE s.daily_from<=#{date} AND s.end_date IS NULL AND t.status='ACTIVE' ORDER BY t.id
+        WHERE s.daily_from &lt;= #{date} AND s.end_date IS NULL AND t.status='ACTIVE'
+        <if test="taskId != null">AND t.id=#{taskId}</if>
+        ORDER BY t.id
+        </script>
         """)
-    List<DailyPractice> dailyPractice(LocalDate date);
+    List<DailyPractice> dailyPractice(@Param("date") LocalDate date, @Param("taskId") Long taskId);
 }

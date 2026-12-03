@@ -1,5 +1,78 @@
 @import './variables.css';
 
+/* 复刻 Magic UI / Inspira UI BorderBeam（@property 角度插值流光金边）与 AnimatedShinyText */
+@property --kaoyan-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes kaoyanBorderBeamSpin {
+  to {
+    --kaoyan-beam-angle: 360deg;
+  }
+}
+
+@keyframes kaoyanShinyText {
+  0%,
+  70% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.kaoyan-border-beam {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(
+    from var(--kaoyan-beam-angle),
+    transparent 62%,
+    rgba(196, 152, 74, 0.24) 74%,
+    rgba(246, 218, 146, 0.90) 86%,
+    rgba(255, 250, 224, 1) 92%,
+    rgba(218, 168, 78, 0.42) 97%,
+    transparent 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: kaoyanBorderBeamSpin var(--beam-duration, 9s) linear infinite;
+}
+
+.kaoyan-shiny-text {
+  background-image: linear-gradient(
+    110deg,
+    var(--kaoyan-shiny-base, #eae2ce) 0%,
+    var(--kaoyan-shiny-base, #eae2ce) 42%,
+    #fff7dc 50%,
+    var(--kaoyan-shiny-base, #eae2ce) 58%,
+    var(--kaoyan-shiny-base, #eae2ce) 100%
+  );
+  background-size: 260% 100%;
+  background-position: 180% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.86));
+  animation: kaoyanShinyText 6.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kaoyan-border-beam {
+    display: none;
+  }
+  .kaoyan-shiny-text {
+    animation: none;
+    background-position: 0 0;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -15,14 +88,15 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* Z0 底层环境画布：真实风化裂纹古堡石壁底板 + 轻柔烛光暗角（保证石壁裂纹与颗粒清晰可见） */
+/* Z0 底层环境画布：暗黑哥特黑曜石雕凿石壁 + 乔治·德·拉·图尔左上独烛暖光与深暗角（去除青苔绿闷感与拼缝） */
 body {
-  background-color: var(--bg-canvas-base);
+  background-color: #0b090c;
   background-image:
-    radial-gradient(circle at 48% 36%, rgba(20, 22, 21, 0.12) 0%, rgba(12, 13, 12, 0.28) 68%, rgba(7, 8, 7, 0.54) 100%),
+    radial-gradient(ellipse 56% 42% at 24% 8%, rgba(232, 188, 118, 0.08) 0%, rgba(164, 118, 68, 0.03) 44%, transparent 74%),
+    radial-gradient(circle at 52% 42%, rgba(18, 14, 22, 0.44) 0%, rgba(10, 9, 13, 0.68) 64%, rgba(5, 4, 7, 0.88) 100%),
     url('../assets/theme/weathered-slate.webp');
-  background-repeat: no-repeat, repeat;
-  background-size: 100% 100%, 480px 480px;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 480px 480px;
   color: var(--kaoyan-text);
   font-family: var(--kaoyan-sans-font);
   font-size: 14px;
@@ -54,39 +128,73 @@ a:hover {
 
 .page__header {
   position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 18px 22px 16px;
-  border: 1px solid rgba(154, 128, 86, 0.36);
-  border-top: 2px solid rgba(196, 164, 107, 0.56);
+  padding: 20px 24px 18px;
+  border: 1px solid rgba(176, 146, 98, 0.44);
+  border-top: 2px solid rgba(212, 180, 122, 0.68);
   border-radius: 5px;
-  background:
-    radial-gradient(ellipse at 14% 18%, rgba(196, 164, 107, 0.08) 0%, transparent 48%),
+  background-color: #181615;
+  background-image:
+    var(--kaoyan-astrolabe-watermark),
+    radial-gradient(ellipse at 14% 18%, rgba(212, 178, 118, 0.11) 0%, transparent 50%),
     var(--kaoyan-lattice-svg),
     var(--kaoyan-paper-grain),
-    linear-gradient(166deg, rgba(38, 30, 26, 0.92) 0%, rgba(23, 21, 20, 0.94) 58%, rgba(16, 16, 15, 0.96) 100%);
+    linear-gradient(166deg, rgba(40, 31, 27, 0.94) 0%, rgba(23, 21, 20, 0.95) 58%, rgba(16, 16, 15, 0.97) 100%);
+  background-repeat: no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-position: right -6px center, center, center, center, center;
+  background-size: 280px 150px, 100% 100%, 38px 38px, 180px 180px, 100% 100%;
   box-shadow:
-    inset 0 1px 0 rgba(232, 212, 170, 0.16),
+    inset 0 0 0 5px rgba(14, 12, 10, 0.56),
+    inset 0 0 0 6px rgba(168, 138, 92, 0.24),
+    inset 0 1px 0 rgba(236, 214, 172, 0.22),
     inset 0 -3px 8px rgba(6, 5, 5, 0.72),
     0 0 0 1px rgba(8, 7, 6, 0.88),
     0 10px 24px rgba(4, 4, 4, 0.74);
 }
 
+.page__header > * {
+  position: relative;
+  z-index: 1;
+}
+
 .page__header::after {
   content: '';
   position: absolute;
-  left: 28px;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  transform: rotate(45deg);
-  background: radial-gradient(circle at 32% 30%, #c8a466 0%, #6d5232 62%, #332214 100%);
-  border: 1px solid #2a1d13;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.88);
+  inset: 5px;
   pointer-events: none;
+  z-index: 0;
+  background-image:
+    var(--kaoyan-filigree-tl),
+    var(--kaoyan-filigree-tr),
+    var(--kaoyan-filigree-bl),
+    var(--kaoyan-filigree-br);
+  background-repeat: no-repeat;
+  background-position: left top, right top, left bottom, right bottom;
+  background-size: 22px 22px;
+}
+
+.page__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+  color: var(--kaoyan-gold);
+  font-family: var(--kaoyan-roman-font);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88);
+}
+
+.page__eyebrow::before {
+  content: '✦';
+  font-size: 9px;
+  color: var(--metal-gold-light);
 }
 
 .page__title {
@@ -139,7 +247,10 @@ a:hover {
 }
 
 .section-card__title {
-  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
   font-family: var(--kaoyan-display-font);
   font-size: 16px;
   font-weight: 700;
@@ -147,6 +258,26 @@ a:hover {
   color: var(--kaoyan-text);
   text-shadow: var(--kaoyan-chisel-text);
   text-wrap: balance;
+}
+
+.section-card__title::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #f2dca6 0%, #a88246 72%, #4a3518 100%);
+  border: 1px solid rgba(30, 22, 12, 0.9);
+  box-shadow: 0 0 6px rgba(212, 180, 122, 0.34);
+}
+
+.section-card__title::after {
+  content: '';
+  flex: 1;
+  min-width: 20px;
+  height: 1px;
+  margin-left: 4px;
+  background: linear-gradient(90deg, rgba(196, 164, 107, 0.44) 0%, rgba(196, 164, 107, 0.12) 74%, transparent 100%);
 }
 
 .section-card__hint {
@@ -224,13 +355,13 @@ a {
 }
 
 :focus-visible {
-  outline: 1.5px solid var(--kaoyan-gold);
+  outline: 1.5px solid #e4c482;
   outline-offset: 2px;
 }
 
 ::selection {
-  background: rgba(84, 33, 40, 0.70);
-  color: #f4e8d2;
+  background: rgba(206, 166, 92, 0.34);
+  color: #fff6df;
 }
 
 * {
@@ -319,23 +450,28 @@ a {
 .el-button--primary:not(.is-disabled):not(.is-text):not(.is-link):not(.is-plain)::after {
   content: '';
   position: absolute;
-  inset: -40% auto -40% -70%;
-  width: 46%;
-  transform: skewX(-24deg);
-  background: linear-gradient(90deg, transparent 0%, rgba(250, 232, 188, 0.22) 50%, transparent 100%);
+  inset: -40% auto -40% -75%;
+  width: 50%;
+  transform: skewX(-24deg) translateX(0);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 242, 204, 0.10) 30%, rgba(252, 232, 180, 0.34) 50%, rgba(255, 242, 204, 0.10) 70%, transparent 100%);
   pointer-events: none;
   opacity: 0;
-  transition: left 0.46s ease, opacity 0.18s ease;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .el-button--primary:not(.is-disabled):not(.is-text):not(.is-link):not(.is-plain):hover {
   background: var(--kaoyan-btn-bronze-hover);
-  border-color: rgba(218, 192, 142, 0.80);
+  border-color: rgba(226, 198, 146, 0.86);
   color: #faf0dc;
+  box-shadow:
+    inset 0 2px 4px rgba(246, 228, 184, 0.34),
+    inset 0 -3px 5px rgba(20, 12, 6, 0.72),
+    0 0 0 1px rgba(8, 7, 6, 0.84),
+    0 6px 14px rgba(0, 0, 0, 0.72);
 }
 
 .el-button--primary:not(.is-disabled):not(.is-text):not(.is-link):not(.is-plain):hover::after {
-  left: 135%;
+  transform: skewX(-24deg) translateX(420%);
   opacity: 1;
 }
 
@@ -373,33 +509,37 @@ a {
   background: rgba(154, 128, 86, 0.14);
 }
 
-/* 输入框：暗锻铁凹槽 + 青铜聚焦线 */
+/* 输入框：暗黑 4 式深陷锻铁/黑檀书写槽 + 暖琥珀烛光聚焦环 */
 .el-input__wrapper,
 .el-textarea__inner,
 .el-select__wrapper {
-  background: #141312;
+  background-color: #121011;
+  background-image: linear-gradient(180deg, rgba(8, 7, 8, 0.85) 0%, rgba(20, 17, 16, 0.92) 100%);
   box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.82),
-    inset 0 0 0 1px rgba(154, 128, 86, 0.30),
-    0 1px 0 rgba(212, 188, 142, 0.08);
+    inset 0 2px 6px rgba(0, 0, 0, 0.88),
+    inset 0 0 0 1px rgba(176, 144, 96, 0.36),
+    0 1px 0 rgba(232, 208, 162, 0.10);
   border-radius: 4px;
-  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 .el-input__wrapper:hover,
-.el-select__wrapper:hover {
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
   box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.78),
-    inset 0 0 0 1px rgba(181, 153, 102, 0.52);
+    inset 0 2px 6px rgba(0, 0, 0, 0.84),
+    inset 0 0 0 1px rgba(206, 172, 114, 0.58);
 }
 
 .el-input__wrapper.is-focus,
 .el-textarea__inner:focus,
 .el-select__wrapper.is-focused {
-  background: #181615;
+  background-color: #171413;
   box-shadow:
-    inset 0 1.5px 4px rgba(0, 0, 0, 0.78),
-    inset 0 0 0 1.5px var(--kaoyan-gold);
+    inset 0 2px 6px rgba(0, 0, 0, 0.88),
+    inset 0 0 0 1.5px #e6c482,
+    0 0 0 3px rgba(212, 168, 92, 0.22),
+    0 0 16px rgba(236, 192, 112, 0.18);
 }
 
 .el-input__inner,
@@ -482,18 +622,23 @@ a {
   max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
-  background:
-    var(--kaoyan-paper-grain),
-    linear-gradient(180deg, #232120 0%, #171717 100%);
-  border: 1px solid var(--kaoyan-gold-line);
-  border-radius: 5px;
+  background-color: #181315;
+  background-image:
+    radial-gradient(ellipse 72% 44% at 20% 0%, rgba(232, 188, 114, 0.09) 0%, transparent 64%),
+    linear-gradient(180deg, rgba(24, 18, 20, 0.56) 0%, rgba(13, 10, 12, 0.78) 100%),
+    var(--kaoyan-leather-tile);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 260px 260px;
+  border: 1.5px solid rgba(206, 172, 112, 0.62);
+  border-radius: 6px;
   box-shadow:
-    inset 0 0 0 3px #101010,
-    inset 0 0 0 4px rgba(164, 136, 92, 0.28),
-    0 0 0 1px rgba(8, 7, 6, 0.92),
-    0 28px 80px rgba(0, 0, 0, 0.92);
+    inset 0 0 0 3px #0c090a,
+    inset 0 0 0 4.5px rgba(182, 150, 98, 0.34),
+    inset 0 0 28px rgba(4, 3, 4, 0.68),
+    0 0 0 1.5px rgba(8, 7, 6, 0.94),
+    0 32px 88px rgba(0, 0, 0, 0.94);
   overflow: hidden;
-  animation: kaoyanCasketReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kaoyanCasketReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .el-dialog::before {
@@ -506,32 +651,68 @@ a {
   z-index: 3;
 }
 
+.el-dialog::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background-image:
+    var(--kaoyan-corner-boss-tl),
+    var(--kaoyan-corner-boss-tr),
+    var(--kaoyan-corner-boss-bl),
+    var(--kaoyan-corner-boss-br);
+  background-repeat: no-repeat;
+  background-position: left top, right top, left bottom, right bottom;
+  background-size: 24px 24px;
+}
+
 .el-dialog__header {
   position: relative;
   flex-shrink: 0;
-  padding: 18px 24px 14px;
+  padding: 19px 26px 15px;
   margin-right: 0;
-  border-bottom: 1px solid var(--kaoyan-gold-line-subtle);
-  background:
-    radial-gradient(ellipse at 18% 20%, rgba(212, 178, 122, 0.10) 0%, transparent 52%),
-    var(--kaoyan-lattice-svg),
-    linear-gradient(180deg, #331e21 0%, #241719 100%);
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(196, 164, 107, 0.16) 0%, rgba(232, 196, 132, 0.72) 50%, rgba(196, 164, 107, 0.16) 100%) 1;
+  background-color: #2f161b;
+  background-image:
+    radial-gradient(ellipse at 18% 20%, rgba(236, 198, 134, 0.16) 0%, transparent 56%),
+    url('../assets/theme/chapter-crimson.webp');
+  background-size: 100% 100%, cover;
+  background-position: center, center;
+  box-shadow: inset 0 -6px 12px rgba(8, 3, 5, 0.56);
+}
+
+.el-dialog__header::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4.5px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #fff0c4 0%, #c4984c 64%, #473014 100%);
+  border: 1px solid #1a120b;
+  box-shadow: 0 0 8px rgba(232, 190, 114, 0.45), 0 1px 4px rgba(0, 0, 0, 0.88);
+  pointer-events: none;
+  z-index: 6;
 }
 
 .el-dialog__headerbtn {
-  top: 14px;
-  right: 14px;
+  top: 15px;
+  right: 16px;
   width: 30px;
   height: 30px;
   border-radius: 3px;
-  border: 1px solid rgba(154, 128, 86, 0.30);
-  background: rgba(16, 14, 13, 0.65);
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  border: 1px solid rgba(206, 174, 116, 0.52);
+  background: rgba(16, 12, 12, 0.78);
+  box-shadow: inset 0 1px 0 rgba(242, 220, 178, 0.20), 0 2px 6px rgba(0, 0, 0, 0.58);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .el-dialog__headerbtn:hover {
-  border-color: var(--kaoyan-gold);
-  background: rgba(72, 32, 36, 0.72);
+  border-color: var(--kaoyan-gold-bright);
+  background: rgba(96, 32, 40, 0.82);
 }
 
 .el-dialog__headerbtn .el-dialog__close {
@@ -545,14 +726,34 @@ a {
 .el-dialog__body {
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 24px;
+  padding: 20px 26px;
 }
 
 .el-dialog__footer {
   flex-shrink: 0;
-  padding: 14px 24px 18px;
-  border-top: 1px solid var(--kaoyan-border);
-  background: #161514;
+  padding: 14px 26px 18px;
+  border-top: 1px solid rgba(186, 152, 98, 0.28);
+  background: linear-gradient(180deg, rgba(19, 15, 14, 0.92) 0%, rgba(12, 10, 10, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(232, 206, 158, 0.08);
+}
+
+.el-dialog__footer .el-button--primary:not(.is-disabled):not(.is-text):not(.is-link):not(.is-plain) {
+  background:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #862c36 0%, #611d25 56%, #451319 100%);
+  border-color: rgba(226, 190, 126, 0.76);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 228, 198, 0.28),
+    inset 0 -3px 5px rgba(24, 6, 9, 0.76),
+    0 0 0 1px rgba(10, 6, 6, 0.88),
+    0 4px 12px rgba(0, 0, 0, 0.68);
+}
+
+.el-dialog__footer .el-button--primary:not(.is-disabled):not(.is-text):not(.is-link):not(.is-plain):hover {
+  background:
+    var(--kaoyan-paper-grain),
+    linear-gradient(180deg, #9c3440 0%, #73232c 56%, #541820 100%);
+  border-color: rgba(244, 212, 148, 0.92);
 }
 
 .el-dialog__title {
@@ -564,22 +765,28 @@ a {
   text-shadow: var(--kaoyan-chisel-text);
 }
 
-/* 确认弹窗：完整对齐 .el-dialog 宝匣工艺 */
+/* 确认弹窗：完整对齐 .el-dialog 压纹皮革包铜宝匣工艺 */
 .el-message-box {
   position: relative;
   width: 100%;
   max-width: min(440px, calc(100vw - 28px));
   padding: 0;
   overflow: hidden;
-  background: var(--kaoyan-paper-grain), linear-gradient(180deg, #232120 0%, #171717 100%);
-  border: 1px solid var(--kaoyan-gold-line);
-  border-radius: 5px;
+  background-color: #181315;
+  background-image:
+    radial-gradient(ellipse 72% 44% at 20% 0%, rgba(232, 188, 114, 0.09) 0%, transparent 64%),
+    linear-gradient(180deg, rgba(24, 18, 20, 0.56) 0%, rgba(13, 10, 12, 0.78) 100%),
+    var(--kaoyan-leather-tile);
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 260px 260px;
+  border: 1.5px solid rgba(206, 172, 112, 0.62);
+  border-radius: 6px;
   box-shadow:
-    inset 0 0 0 3px #101010,
-    inset 0 0 0 4px rgba(164, 136, 92, 0.28),
-    0 0 0 1px rgba(8, 7, 6, 0.92),
-    0 24px 70px rgba(0, 0, 0, 0.90);
-  animation: kaoyanCasketReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    inset 0 0 0 3px #0c090a,
+    inset 0 0 0 4.5px rgba(182, 150, 98, 0.34),
+    0 0 0 1.5px rgba(8, 7, 6, 0.94),
+    0 24px 70px rgba(0, 0, 0, 0.92);
+  animation: kaoyanCasketReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .el-message-box::before {
@@ -592,13 +799,48 @@ a {
   z-index: 3;
 }
 
+.el-message-box::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(168, 138, 92, 0.24);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 4;
+  background-image:
+    var(--kaoyan-filigree-tl),
+    var(--kaoyan-filigree-tr),
+    var(--kaoyan-filigree-bl),
+    var(--kaoyan-filigree-br);
+  background-repeat: no-repeat;
+  background-position: left top, right top, left bottom, right bottom;
+  background-size: 18px 18px;
+}
+
 .el-message-box__header {
+  position: relative;
   padding: 16px 20px 12px;
-  border-bottom: 1px solid var(--kaoyan-gold-line-subtle);
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(196, 164, 107, 0.14) 0%, rgba(218, 186, 126, 0.62) 50%, rgba(196, 164, 107, 0.14) 100%) 1;
   background:
-    radial-gradient(ellipse at 18% 20%, rgba(212, 178, 122, 0.10) 0%, transparent 52%),
+    radial-gradient(ellipse at 18% 20%, rgba(212, 178, 122, 0.12) 0%, transparent 52%),
     var(--kaoyan-lattice-svg),
     linear-gradient(180deg, #331e21 0%, #241719 100%);
+}
+
+.el-message-box__header::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #f0d79e 0%, #9b773c 70%, #3d2a12 100%);
+  border: 1px solid #1a120b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 5;
 }
 
 .el-message-box__title {
@@ -616,8 +858,9 @@ a {
   width: 28px;
   height: 28px;
   border-radius: 3px;
-  border: 1px solid rgba(154, 128, 86, 0.30);
-  background: rgba(16, 14, 13, 0.65);
+  border: 1px solid rgba(196, 164, 107, 0.46);
+  background: rgba(16, 14, 13, 0.72);
+  box-shadow: inset 0 1px 0 rgba(236, 214, 172, 0.18), 0 2px 6px rgba(0, 0, 0, 0.52);
 }
 
 .el-message-box__headerbtn:hover {
@@ -792,16 +1035,59 @@ a {
   color: var(--kaoyan-gold-bright);
 }
 
-/* 铭签 / 蜡印质感标签 */
+/* 矿石颜料微浮雕印签标签（替代扁平 SaaS 芯片） */
 .el-tag {
-  font-weight: 500;
-  letter-spacing: 0.25px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
   border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.08);
+  border-color: rgba(168, 138, 88, 0.52);
+  background: linear-gradient(180deg, #3c3226 0%, #231d16 100%);
+  color: #efe2c8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 210, 0.20),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.52),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.el-tag--info {
+  border-color: rgba(138, 126, 108, 0.46);
+  background: linear-gradient(180deg, #32302e 0%, #1d1c1b 100%);
+  color: #d6cbb8;
+}
+
+.el-tag--success {
+  border-color: rgba(112, 174, 140, 0.56);
+  background: linear-gradient(180deg, #2d5540 0%, #193225 100%);
+  color: #d8f4e4;
+}
+
+.el-tag--warning {
+  border-color: rgba(198, 144, 74, 0.58);
+  background: linear-gradient(180deg, #64421d 0%, #3a240e 100%);
+  color: #fae4ba;
+}
+
+.el-tag--danger {
+  border-color: rgba(186, 102, 108, 0.58);
+  background: linear-gradient(180deg, #66242a 0%, #3b1317 100%);
+  color: #f8d8dc;
 }
 
 .el-tag--plain {
-  background: rgba(24, 21, 18, 0.72);
+  background: linear-gradient(180deg, rgba(40, 35, 30, 0.86) 0%, rgba(22, 19, 16, 0.90) 100%);
+}
+
+.el-tag--success.el-tag--plain {
+  background: linear-gradient(180deg, rgba(44, 84, 63, 0.84) 0%, rgba(24, 48, 36, 0.90) 100%);
+}
+
+.el-tag--warning.el-tag--plain {
+  background: linear-gradient(180deg, rgba(98, 64, 28, 0.84) 0%, rgba(56, 35, 14, 0.90) 100%);
+}
+
+.el-tag--danger.el-tag--plain {
+  background: linear-gradient(180deg, rgba(102, 36, 42, 0.84) 0%, rgba(58, 19, 23, 0.90) 100%);
 }
 
 /* 锻铁凹槽与古铜滑珠开关 + 数值步进按钮 */
@@ -945,18 +1231,20 @@ a {
   font-weight: 500;
 }
 
-/* 移动端抽屉：古旧橡木面板 + 顶部青铜拉手 */
+/* 移动端抽屉：压纹皮革掌中宝匣 + 顶部青铜拉手 */
 .el-drawer {
   position: relative;
-  background:
-    var(--kaoyan-lattice-svg),
-    var(--kaoyan-paper-grain),
-    linear-gradient(180deg, #24201c 0%, #141312 100%);
-  border-top: 2px solid var(--kaoyan-gold-line);
-  border-radius: 5px 5px 0 0;
+  background-color: #171214;
+  background-image:
+    linear-gradient(180deg, rgba(28, 21, 20, 0.62) 0%, rgba(13, 10, 11, 0.84) 100%),
+    var(--kaoyan-leather-tile);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 240px 240px;
+  border-top: 2px solid rgba(212, 178, 118, 0.68);
+  border-radius: 8px 8px 0 0;
   box-shadow:
-    inset 0 1px 0 rgba(232, 212, 170, 0.16),
-    0 -16px 48px rgba(0, 0, 0, 0.88);
+    inset 0 1px 0 rgba(242, 218, 172, 0.22),
+    0 -16px 48px rgba(0, 0, 0, 0.92);
 }
 
 .el-drawer::before {

@@ -24,9 +24,19 @@ public class RecordArchiveService {
     public RecordArchiveService(StudyRecordService records,CatalogService catalog,ReviewWorkspaceService reviews) {this.records=records;this.catalog=catalog;this.reviews=reviews;}
     @Transactional(readOnly=true)
     public RecordArchive archive(LocalDate from,LocalDate to,Long subjectId,Long taskId) {
+        return archive(from,to,subjectId,taskId,null);
+    }
+
+    @Transactional(readOnly=true)
+    public RecordArchive archive(LocalDate from,LocalDate to,Long subjectId,Long taskId,Set<Long> subjectIds) {
         if(from!=null && to!=null && from.isAfter(to)) throw new BusinessException("INVALID_DATE_RANGE","开始日期不能晚于结束日期");
-        var rows=records.list(from,to,taskId,subjectId); var classified=catalog.classifications(rows);
+        var rows=records.list(from,to,taskId,subjectId);
         var reviewRows=reviews.history(from,to,subjectId,taskId);
+        if(subjectIds!=null) {
+            rows=rows.stream().filter(row->row.subjectId()!=null && subjectIds.contains(row.subjectId())).toList();
+            reviewRows=reviewRows.stream().filter(row->row.subjectId()!=null && subjectIds.contains(row.subjectId())).toList();
+        }
+        var classified=catalog.classifications(rows);
         // 日期树来自两类真实记录的并集；只有复习的日期也有独立位置。
         var dates=new TreeSet<LocalDate>(Comparator.reverseOrder());
         rows.forEach(r->dates.add(r.recordDate())); reviewRows.forEach(r->dates.add(r.reviewDate()));

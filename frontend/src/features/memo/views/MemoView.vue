@@ -306,6 +306,7 @@ onMounted(() => {
   <div class="page">
     <div class="page__header">
       <div>
+        <span class="page__eyebrow">MEMO LEDGER</span>
         <h2 class="page__title">备忘录</h2>
         <p class="page__subtitle">随手记下要做的事，设置到期日，需要时转成正式任务再安排到某一天。</p>
       </div>

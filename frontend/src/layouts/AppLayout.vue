@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElButton, ElDrawer, ElMessage, ElTag } from 'element-plus'
 import AppIcon from '@/components/AppIcon.vue'
 import OfflineNotice from '@/components/OfflineNotice.vue'
-import CharacterStage from '@/components/CharacterStage.vue'
+import QuestBannerToast from '@/components/QuestBannerToast.vue'
+import SidebarChrono from '@/components/SidebarChrono.vue'
 import { formatDateTime, todayIso } from '@/composables/useFormat'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { playPageRustle, useTactileSound } from '@/composables/useTactileSound'
@@ -13,6 +14,7 @@ import { useOfflineSnapshotStore } from '@/offline/useOfflineSnapshot'
 import { useCatalogStore } from '@/stores/catalog'
 import { useSessionStore } from '@/stores/session'
 
+const CharacterStage = defineAsyncComponent(() => import('@/components/CharacterStage.vue'))
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
@@ -39,6 +41,9 @@ const lastSyncText = computed(() => offline.syncedAt ? formatDateTime(offline.sy
 const moreOpen = ref(false)
 const loggingOut = ref(false)
 const focusMode = ref(false)
+const todayReady = ref(false)
+function onTodayReady() { todayReady.value = true }
+watch(isToday, () => { todayReady.value = false }, { flush: 'sync' })
 const examDate = ref<string | null>(null)
 const examDaysLeft = computed<number | null>(() => {
   if (!examDate.value || !/^\d{4}-\d{2}-\d{2}$/.test(examDate.value)) return null
@@ -66,6 +71,13 @@ function onKeydown(event: KeyboardEvent) {
 // Mount the WebGL player only when there is room for today's full-height side column.
 const stageMedia = window.matchMedia('(min-width: 1440px)')
 const showStage = ref(stageMedia.matches)
+// Keep a loaded stage available for focus mode to resume, but don't mount it
+// until the initial business view has started and today has its first result.
+const stageAllowed = computed(() => showStage.value && !focusMode.value && (!isToday.value || todayReady.value))
+const stageMounted = ref(false)
+watch([showStage, stageAllowed], ([wide, allowed]) => {
+  if (!wide || allowed) stageMounted.value = allowed
+}, { immediate: true })
 function updateStage(event: MediaQueryListEvent) { showStage.value = event.matches }
 onMounted(() => {
   stageMedia.addEventListener('change', updateStage)
@@ -86,9 +98,15 @@ onMounted(() => { void catalog.load() })
 async function handleLogout(): Promise<void> {
   loggingOut.value = true
   try {
-    await session.logout()
+    const { serverCleared, snapshotCleared } = await session.logout()
     moreOpen.value = false
-    ElMessage.success('已退出登录，本地离线缓存已清理')
+    if (serverCleared && snapshotCleared) ElMessage.success('已退出登录，本地离线缓存已清理')
+    else {
+      const issues = []
+      if (!serverCleared) issues.push('服务端退出未确认')
+      if (!snapshotCleared) issues.push('本地离线缓存清理失败')
+      ElMessage.warning(issues.join('，'))
+    }
     await router.push({ name: 'login' })
   } finally { loggingOut.value = false }
 }
@@ -105,59 +123,76 @@ async function handleLogout(): Promise<void> {
       <nav class="app-layout__menu" aria-label="主导航">
         <RouterLink v-for="item in menuItems" :key="item.path" :to="item.path" class="app-layout__nav-link" :class="{ 'is-active': isActive(item.path) }" :aria-current="isActive(item.path) ? 'page' : undefined" :aria-label="item.label"><span class="nav-icon-badge"><AppIcon :name="item.icon" /></span><span>{{ item.label }}</span></RouterLink>
       </nav>
-      <div class="app-layout__pillar-spacer" aria-hidden="true"></div>
+      <SidebarChrono />
       <div v-if="examDaysLeft !== null" class="exam-sundial" :title="`目标考试日 ${examDate}（来自学习设置，不参与进度计算）`">
-        <span class="exam-sundial__label">目标日</span>
+        <span class="exam-sundial__label">✦ 目标日 · {{ examDate }} ✦</span>
         <strong class="exam-sundial__days">{{ examDaysLeft === 0 ? 'TODAY' : `D-${examDaysLeft}` }}</strong>
       </div>
-      <div class="app-layout__aside-foot"><span class="connection-dot" :class="{ 'is-offline': !online }"></span>{{ online ? '已连接' : '离线只读' }}</div>
-    </aside>
-    <div class="app-layout__body">
-      <header class="app-layout__header">
-        <div class="app-layout__title"><span class="desktop-page-title">{{ pageTitle }}</span><span class="mobile-brand">人生任务系统</span></div>
-        <div class="app-layout__status">
-          <ElTag :type="online ? 'success' : 'warning'" size="small" effect="plain">{{ online ? '在线' : '离线' }}</ElTag>
-          <span class="app-layout__sync">最后同步：{{ lastSyncText }}</span>
-          <span v-if="examDaysLeft !== null" class="exam-sundial-inline" :title="`目标考试日 ${examDate}（来自学习设置，不参与进度计算）`">
-            <i>✦</i>{{ examDaysLeft === 0 ? 'TODAY' : `D-${examDaysLeft}` }}
-          </span>
-          <span class="app-layout__user">{{ session.displayName }}</span>
+      <div class="app-layout__aside-foot">
+        <div class="aside-foot__controls">
           <button
             type="button"
-            class="sound-toggle desktop-focus"
+            class="aside-foot__toggle"
             :class="{ 'is-active': focusMode }"
             :aria-pressed="focusMode"
             :aria-label="focusMode ? '退出专注卷轴模式' : '开启专注卷轴模式'"
-            :title="focusMode ? '专注卷轴：已开启（按 Esc 或点击恢复侧栏）' : '专注卷轴：收起左侧栏获得宽阔学习视野'"
+            :title="focusMode ? '专注卷轴：已开启（按 Esc 或点击恢复左右栏）' : '专注卷轴：收起左右栏，居中沉浸阅读'"
             @click="focusMode = !focusMode"
           >
-            <AppIcon name="focus" :size="14" />
+            <i class="aside-foot__gem" aria-hidden="true" />
+            <span>专注</span>
           </button>
           <button
             type="button"
-            class="sound-toggle desktop-sound"
+            class="aside-foot__toggle"
             :class="{ 'is-active': soundEnabled }"
             :aria-pressed="soundEnabled"
             :aria-label="soundEnabled ? '关闭纸墨微音效' : '开启纸墨微音效'"
             :title="soundEnabled ? '纸墨微音效：已开启（点击静音）' : '纸墨微音效：已静音（点击开启）'"
             @click="toggleSound"
           >
-            <AppIcon :name="soundEnabled ? 'soundOn' : 'soundOff'" :size="14" />
+            <i class="aside-foot__gem" aria-hidden="true" />
+            <span>音效</span>
           </button>
+        </div>
+        <span class="aside-foot__status" :title="`最后同步：${lastSyncText}`">
+          <span class="connection-dot" :class="{ 'is-offline': !online }" />
+          <span>{{ online ? '在线' : '离线' }}</span>
+        </span>
+      </div>
+    </aside>
+    <div class="app-layout__body">
+      <header class="app-layout__header">
+        <div class="app-layout__title"><span class="desktop-page-title">{{ pageTitle }}</span><span class="mobile-brand">人生任务系统</span></div>
+        <div class="app-layout__status">
+          <ElTag class="compact-status-tag" :class="{ 'is-offline': !online }" :type="online ? 'success' : 'warning'" size="small" effect="plain">{{ online ? '在线' : '离线' }}</ElTag>
+          <button
+            v-if="focusMode"
+            type="button"
+            class="sound-toggle is-active desktop-focus-exit"
+            aria-pressed="true"
+            aria-label="退出专注卷轴模式"
+            title="专注卷轴：已开启（按 Esc 或点击恢复左右栏）"
+            @click="focusMode = false"
+          >
+            <AppIcon name="focus" :size="13" />
+            <span>退出专注</span>
+          </button>
+          <span class="app-layout__user">{{ session.displayName }}</span>
           <ElButton class="desktop-logout" size="small" :loading="loggingOut" @click="handleLogout">退出</ElButton>
         </div>
       </header>
       <main id="study-main" class="app-layout__main">
         <OfflineNotice />
-        <div class="app-layout__workspace" :class="{ 'app-layout__workspace--with-stage': showStage }">
+        <div class="app-layout__workspace" :class="{ 'app-layout__workspace--with-stage': showStage && !focusMode }">
           <div class="app-layout__content">
             <RouterView v-slot="{ Component }">
               <div :key="route.path" class="app-layout__page-reveal">
-                <component :is="Component" />
+                <component :is="Component" v-on="isToday ? { contentReady: onTodayReady } : {}" />
               </div>
             </RouterView>
           </div>
-          <CharacterStage v-if="showStage" :page-title="pageTitle" :refresh-key="route.path" />
+          <CharacterStage v-if="stageMounted" v-show="!focusMode" :active="stageAllowed" :page-title="pageTitle" :refresh-key="route.path" />
         </div>
       </main>
     </div>
@@ -176,6 +211,7 @@ async function handleLogout(): Promise<void> {
       </div>
       <div class="more-session"><div><strong>{{ session.displayName }}</strong><p>{{ online ? '在线' : '离线只读' }} · 最后同步：{{ lastSyncText }}</p></div><ElButton :loading="loggingOut" @click="handleLogout"><AppIcon name="logout" :size="16" />退出</ElButton></div>
     </ElDrawer>
+    <QuestBannerToast />
   </div>
 </template>
 <style scoped src="@/styles/layout.css"></style>

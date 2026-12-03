@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Collection;
+import java.time.LocalDate;
 
 /**
  * 任务数据访问。
@@ -15,6 +17,15 @@ import java.util.List;
  */
 @Mapper
 public interface TaskMapper {
+    record ExecutionMetadata(Long taskId, Long version, String activityMode, String description, Integer flexibleMinutes,
+                             LocalDate sequenceStart, LocalDate sequenceEnd, String sequenceMode, LocalDate dailyFrom) {
+        public TaskSequenceMapper.Definition sequence() {
+            return sequenceStart == null ? null
+                    : new TaskSequenceMapper.Definition(taskId, sequenceStart, sequenceEnd, sequenceMode, dailyFrom);
+        }
+    }
+
+    List<ExecutionMetadata> findExecutionMetadata(@Param("taskIds") Collection<Long> taskIds);
 
     List<Task> findAll(@Param("subjectId") Long subjectId,
                        @Param("stageGoalId") Long stageGoalId,

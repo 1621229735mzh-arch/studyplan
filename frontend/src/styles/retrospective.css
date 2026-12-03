@@ -16,36 +16,52 @@
 
 .workspace-header {
   position: relative;
-  padding: 18px 22px 16px;
+  overflow: hidden;
+  padding: 20px 24px 18px;
   margin-bottom: 18px;
   align-items: flex-end;
-  border: 1px solid rgba(154, 128, 86, 0.36);
-  border-top: 2px solid rgba(196, 164, 107, 0.56);
+  border: 1px solid rgba(176, 146, 98, 0.44);
+  border-top: 2px solid rgba(212, 180, 122, 0.68);
   border-radius: 5px;
-  background:
-    radial-gradient(ellipse at 14% 18%, rgba(196, 164, 107, 0.08) 0%, transparent 48%),
+  background-color: #181615;
+  background-image:
+    var(--kaoyan-astrolabe-watermark),
+    radial-gradient(ellipse at 14% 18%, rgba(212, 178, 118, 0.11) 0%, transparent 50%),
     var(--kaoyan-lattice-svg),
     var(--kaoyan-paper-grain),
-    linear-gradient(166deg, rgba(38, 30, 26, 0.92) 0%, rgba(23, 21, 20, 0.94) 58%, rgba(16, 16, 15, 0.96) 100%);
+    linear-gradient(166deg, rgba(40, 31, 27, 0.94) 0%, rgba(23, 21, 20, 0.95) 58%, rgba(16, 16, 15, 0.97) 100%);
+  background-repeat: no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-position: right -6px center, center, center, center, center;
+  background-size: 280px 150px, 100% 100%, 38px 38px, 180px 180px, 100% 100%;
   box-shadow:
-    inset 0 1px 0 rgba(232, 212, 170, 0.16),
+    inset 0 0 0 5px rgba(14, 12, 10, 0.56),
+    inset 0 0 0 6px rgba(168, 138, 92, 0.24),
+    inset 0 1px 0 rgba(236, 214, 172, 0.22),
     inset 0 -3px 8px rgba(6, 5, 5, 0.72),
     0 0 0 1px rgba(8, 7, 6, 0.88),
     0 10px 24px rgba(4, 4, 4, 0.74);
 }
 
+.workspace-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 四角青铜雕花角饰（《霍格沃茨之遗》典籍边框工艺） */
 .workspace-header::after {
   content: '';
   position: absolute;
-  left: 28px;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  transform: rotate(45deg);
-  background: radial-gradient(circle at 32% 30%, #c8a466 0%, #6d5232 62%, #332214 100%);
-  border: 1px solid #2a1d13;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.88);
+  inset: 5px;
   pointer-events: none;
+  z-index: 0;
+  background-image:
+    var(--kaoyan-filigree-tl),
+    var(--kaoyan-filigree-tr),
+    var(--kaoyan-filigree-bl),
+    var(--kaoyan-filigree-br);
+  background-repeat: no-repeat;
+  background-position: left top, right top, left bottom, right bottom;
+  background-size: 22px 22px;
 }
 
 .workspace-eyebrow {
@@ -119,10 +135,42 @@
   margin: 22px 0 14px;
 }
 
+.section-heading > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 .section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--kaoyan-display-font);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--kaoyan-text);
+  text-shadow: var(--kaoyan-chisel-text);
   margin: 0 0 4px;
+}
+
+.section-heading h2::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #f2dca6 0%, #a88246 72%, #4a3518 100%);
+  border: 1px solid rgba(30, 22, 12, 0.9);
+  box-shadow: 0 0 6px rgba(212, 180, 122, 0.36);
+}
+
+.section-heading h2::after {
+  content: '';
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  margin-left: 6px;
+  background: linear-gradient(90deg, rgba(196, 164, 107, 0.48) 0%, rgba(196, 164, 107, 0.14) 72%, transparent 100%);
 }
 
 .workspace-panel {

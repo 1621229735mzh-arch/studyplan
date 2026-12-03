@@ -13,7 +13,7 @@
 每门课程：
 
 - `key`：稳定的英文标识，1—64 位字母、数字、下划线或短横线。追加同一课程时沿用它，换 key 会创建另一门课程。
-- `direction`：MATH（数学）、ENGLISH（英语）、POLITICS（政治）、CS408（408）。
+- `direction` 可用 MATH（数学）、ENGLISH（英语）、POLITICS（政治）、CS408（408）和 ACADEMIC（学科）。
 - `branch`：分科名称，例如高等数学、线性代数、概率论、阅读、数据结构。
 - `title`：课程或资料名称，最多 200 字；branch 最多 100 字。
 - `subjectId` / `unitId`：当前目录中真实的整数 ID。已有课程不能改变科目或单位；一门课程只能用一种单位。

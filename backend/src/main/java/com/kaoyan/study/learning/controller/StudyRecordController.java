@@ -11,6 +11,7 @@ import com.kaoyan.study.learning.dto.DayLearningTaskView;
 import com.kaoyan.study.learning.dto.StudyRecordCreateRequest;
 import com.kaoyan.study.learning.dto.StudyRecordUpdateRequest;
 import com.kaoyan.study.learning.dto.StudyRecordView;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,10 +36,12 @@ import java.util.List;
 @Tag(name = "学习记录")
 public class StudyRecordController {
 
+    private final DayLearningService dayLearning;
     private final StudyRecordService studyRecordService;
 
-    public StudyRecordController(StudyRecordService studyRecordService) {
+    public StudyRecordController(StudyRecordService studyRecordService, DayLearningService dayLearning) {
         this.studyRecordService = studyRecordService;
+        this.dayLearning = dayLearning;
     }
 
     @GetMapping
@@ -67,19 +70,19 @@ public class StudyRecordController {
     @PostMapping("/day-progress")
     @ResponseStatus(HttpStatus.CREATED)
     public StudyRecordView dayProgress(@Valid @RequestBody DayProgressRequest request) {
-        return studyRecordService.recordDayProgress(request);
+        return dayLearning.recordDayProgress(request);
     }
 
     @PostMapping("/day-confirmation")
     public DayLearningTaskView dayConfirmation(@Valid @RequestBody DayConfirmationRequest request) {
-        return studyRecordService.confirmDay(request);
+        return dayLearning.confirmDay(request);
     }
 
     @PostMapping("/problem-numbers")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "批量记录完成题号（原子保存，允许同日继续追加）")
     public List<StudyRecordView> problemNumbers(@Valid @RequestBody CompletedProblemNumbersRequest request) {
-        return studyRecordService.recordCompletedProblems(request);
+        return dayLearning.recordCompletedProblems(request);
     }
 
     @PutMapping("/{id}")

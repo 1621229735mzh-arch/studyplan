@@ -2,6 +2,7 @@ package com.kaoyan.study.learning;
 
 import com.kaoyan.study.common.exception.BusinessException;
 import com.kaoyan.study.learning.dto.*;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.*;
 import com.kaoyan.study.plan.service.*;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.*;
 class TimedActivityIntegrationTest {
     @DynamicPropertySource static void db(DynamicPropertyRegistry r) { MySqlTestSupport.registerDataSource(r); }
     @Autowired PlanImportService imports;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired TaskService tasks;
     @Autowired DailyPlanService daily;
@@ -55,14 +57,14 @@ class TimedActivityIntegrationTest {
         recap=all.stream().filter(t->t.getTitle().equals("复盘")).findFirst().orElseThrow().getId();
     }
     com.kaoyan.study.learning.dto.DayLearningTaskView snapshot(Long task) {
-        return records.dayTasks(date).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow();
+        return dayLearning.dayTasks(date).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow();
     }
     DayProgressRequest request(Long task,int percent,int minutes,BigDecimal amount,String token) {
         return new DayProgressRequest(date,task,percent,minutes,snapshot(task).revision(),token,amount,"教材p12；基础篇第5题；卡在条件");
     }
     @Test void actualQuantityIsIndependentOfTimeAndDeletingReopensActivity() {
         var initialCounts=today.today(date).taskCounts();
-        var first=records.recordDayProgress(request(study,0,40,new BigDecimal("3"),UUID.randomUUID().toString()));
+        var first=dayLearning.recordDayProgress(request(study,0,40,new BigDecimal("3"),UUID.randomUUID().toString()));
         var startedCounts=new com.kaoyan.study.today.dto.TodayTaskCounts(
                 initialCounts.completed(),initialCounts.inProgress()+1,initialCounts.remaining()-1);
         assertThat(today.today(date).taskCounts()).isEqualTo(startedCounts);
@@ -71,8 +73,8 @@ class TimedActivityIntegrationTest {
         assertThat(snapshot(study).completionPercent()).isEqualByComparingTo("0");
         assertThat(snapshot(study).remainingMinutes()).isEqualByComparingTo("60");
         var req=request(study,100,50,new BigDecimal("2"),UUID.randomUUID().toString());
-        var done=records.recordDayProgress(req);
-        assertThat(records.recordDayProgress(req).id()).isEqualTo(done.id());
+        var done=dayLearning.recordDayProgress(req);
+        assertThat(dayLearning.recordDayProgress(req).id()).isEqualTo(done.id());
         assertThat(today.today(date).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 initialCounts.completed()+1,initialCounts.inProgress(),initialCounts.remaining()-1));
         assertThat(snapshot(study).completionPercent()).isEqualByComparingTo("100");
@@ -84,8 +86,8 @@ class TimedActivityIntegrationTest {
         assertThat(tasks.progress(study).completedAmount()).isEqualByComparingTo("3");
     }
     @Test void recapCannotAddQuantityViaEitherRecordEntryOrEdit() {
-        assertThatThrownBy(()->records.recordDayProgress(request(recap,100,20,BigDecimal.ONE,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        var record=records.recordDayProgress(request(recap,100,20,null,UUID.randomUUID().toString()));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(request(recap,100,20,BigDecimal.ONE,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        var record=dayLearning.recordDayProgress(request(recap,100,20,null,UUID.randomUUID().toString()));
         assertThat(record.amount()).isNull();
         assertThatThrownBy(()->records.create(new StudyRecordCreateRequest(recap,null,null,date,BigDecimal.ONE,10,null,null,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->records.update(record.id(),new StudyRecordUpdateRequest(recap,null,null,date,BigDecimal.ONE,20,null,null,record.version()))).isInstanceOf(BusinessException.class);
@@ -93,10 +95,10 @@ class TimedActivityIntegrationTest {
     }
     @Test void staleDevicesAndInventedPercentagesAreRejected() {
         var stale=request(study,100,20,null,UUID.randomUUID().toString());
-        records.recordDayProgress(request(study,0,10,null,UUID.randomUUID().toString()));
-        assertThatThrownBy(()->records.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(()->records.recordDayProgress(request(study,50,20,null,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        assertThat(records.recordDayProgress(request(study,100,0,null,UUID.randomUUID().toString())).durationMinutes()).isZero();
+        dayLearning.recordDayProgress(request(study,0,10,null,UUID.randomUUID().toString()));
+        assertThatThrownBy(()->dayLearning.recordDayProgress(stale)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.recordDayProgress(request(study,50,20,null,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        assertThat(dayLearning.recordDayProgress(request(study,100,0,null,UUID.randomUUID().toString())).durationMinutes()).isZero();
     }
     @Test void timeOnlyWorkspaceDoesNotInventQuantityAndAllowsBudgetEdit() {
         var result=workspace.read(date,date,subjectId);
@@ -120,10 +122,10 @@ class TimedActivityIntegrationTest {
     @Test void canEndStudyAndRecapWithoutRecordingTime() {
         for (var id:java.util.List.of(study,recap)) {
             var req=new DayProgressRequest(date,id,100,null,snapshot(id).revision(),UUID.randomUUID().toString(),null,null);
-            var saved=records.recordDayProgress(req);
+            var saved=dayLearning.recordDayProgress(req);
             assertThat(saved.durationMinutes()).isNull();
             assertThat(saved.amount()).isNull();
-            assertThat(records.recordDayProgress(req).id()).isEqualTo(saved.id());
+            assertThat(dayLearning.recordDayProgress(req).id()).isEqualTo(saved.id());
             assertThat(snapshot(id).completionPercent()).isEqualByComparingTo("100");
             records.delete(saved.id(),saved.version());
             assertThat(snapshot(id).completionPercent()).isEqualByComparingTo("0");

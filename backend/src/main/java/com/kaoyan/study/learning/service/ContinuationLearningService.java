@@ -1,12 +1,12 @@
 package com.kaoyan.study.learning.service;
 
+import com.kaoyan.study.common.TextDigest;
 import com.kaoyan.study.learning.dto.DayLearningTaskView;
 import com.kaoyan.study.learning.mapper.ContinuationProgressMapper;
 import com.kaoyan.study.learning.mapper.ContinuationProgressMapper.Row;
 import com.kaoyan.study.plan.service.TaskActivityService;
 import com.kaoyan.study.plan.service.TaskContinuationService;
 import com.kaoyan.study.plan.service.TaskContinuationService.Definition;
-import com.kaoyan.study.plan.service.PlanImportService;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -31,9 +31,20 @@ public class ContinuationLearningService {
     public BigDecimal total(Long taskId) { return records.total(taskId); }
     public List<DayLearningTaskView> dayTasks(LocalDate date) {
         var groups=plans.all().stream().collect(Collectors.groupingBy(Definition::streamId,LinkedHashMap::new,Collectors.toList()));
+        if (groups.isEmpty()) return List.of();
+        var history=records.histories(groups.keySet()).stream().collect(Collectors.groupingBy(
+                ContinuationProgressMapper.StreamRow::streamId,
+                Collectors.mapping(ContinuationProgressMapper.StreamRow::record, Collectors.toList())));
         var result=new ArrayList<DayLearningTaskView>();
-        for (var group:groups.entrySet()) result.addAll(project(group.getValue(),records.history(group.getKey()),date));
+        for (var group:groups.entrySet()) result.addAll(project(group.getValue(),history.getOrDefault(group.getKey(),List.of()),date));
         return result;
+    }
+
+    public Optional<DayLearningTaskView> dayTask(LocalDate date, Long taskId) {
+        Long streamId=plans.streamId(taskId);
+        if (streamId==null) return Optional.empty();
+        return project(plans.forStream(streamId),records.history(streamId),date).stream()
+                .filter(task->task.id().equals(taskId)).findFirst();
     }
 
     /** Partial progress admits the next chunk on the next study date. Completing all earlier
@@ -41,17 +52,18 @@ public class ContinuationLearningService {
     public static List<DayLearningTaskView> project(List<Definition> definitions,List<Row> history,LocalDate date) {
         var ordered=definitions.stream().sorted(Comparator.comparing(Definition::position)).toList();
         if (ordered.isEmpty()) return List.of();
-        var active=history.stream().filter(r->!r.deleted() && !r.recordDate().isAfter(date)).toList();
+        var active=history.stream().filter(r->!r.deleted() && !r.recordDate().isAfter(date))
+                .collect(Collectors.groupingBy(Row::taskId));
         boolean referenceDay=!ordered.getFirst().referenceDaysOnly()
                 || ordered.stream().anyMatch(d->date.equals(d.referenceDate()));
-        String revision=PlanImportService.digest("reference-day-continuation-v4"+ordered+history+date);
+        String revision=TextDigest.sha256("reference-day-continuation-v4"+ordered+history+date);
         var result=new ArrayList<DayLearningTaskView>();
         LocalDate admitted=null;
         List<Row> previousRows=List.of();
         boolean prefixCompleted=true;
         LocalDate prefixCompletedAt=null;
         for (var definition:ordered) {
-            var own=active.stream().filter(r->r.taskId().equals(definition.taskId())).toList();
+            var own=active.getOrDefault(definition.taskId(),List.of());
             boolean optional=false;
             if (admitted==null && definition.equals(ordered.getFirst()))
                 admitted=definition.availableFrom()==null ? definition.referenceDate():definition.availableFrom();

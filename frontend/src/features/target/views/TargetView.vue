@@ -32,6 +32,8 @@ import { toApiError } from '@/api/http'
 import EmptyState from '@/components/EmptyState.vue'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { changeTargetStatus, createTarget, deleteTarget, listTargets, updateTarget } from '../api'
+import TargetLinks from '../components/TargetLinks.vue'
+import { isTargetWebUrl } from '../links'
 import {
   TARGET_STATUS_LABELS,
   TARGET_STATUS_OPTIONS,
@@ -152,6 +154,8 @@ async function handleSubmit(): Promise<void> {
   }
   if (form.links.some((link) => link.url.trim() === '' && link.label.trim() !== '')) {
     errors.links = '有链接只填了名称没有地址，请补全地址或删除该行'
+  } else if (form.links.some((link) => link.url.trim() && !isTargetWebUrl(link.url))) {
+    errors.links = '请填写完整的 HTTP 或 HTTPS 网页地址'
   }
   fieldErrors.value = errors
   if (Object.keys(errors).length > 0) {
@@ -241,6 +245,7 @@ onMounted(() => {
   <div class="page">
     <div class="page__header">
       <div>
+        <span class="page__eyebrow">TARGET SANCTUARY</span>
         <h2 class="page__title">候选目标</h2>
         <p class="page__subtitle">记录候选院校与专业、参考链接和个人备注；最终选择由本人决定。</p>
       </div>
@@ -266,17 +271,7 @@ onMounted(() => {
           </ElTableColumn>
           <ElTableColumn label="参考链接" min-width="200">
             <template #default="{ row }">
-              <div v-if="(row.links ?? []).length > 0" class="target-links">
-                <a
-                  v-for="link in row.links"
-                  :key="link.id"
-                  :href="link.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {{ link.label || link.url }}
-                </a>
-              </div>
+              <TargetLinks v-if="row.links?.length" :links="row.links" />
               <span v-else class="hint-text">—</span>
             </template>
           </ElTableColumn>
@@ -324,17 +319,7 @@ onMounted(() => {
                 {{ targetStatusLabel(row.status) }}
               </ElTag>
             </div>
-            <div v-if="(row.links ?? []).length > 0" class="target-links mobile-card__section">
-              <a
-                v-for="link in row.links"
-                :key="link.id"
-                :href="link.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ link.label || link.url }} ↗
-              </a>
-            </div>
+            <TargetLinks v-if="row.links?.length" :links="row.links" class="mobile-card__section" show-arrow />
             <p v-if="row.note" class="mobile-card__note">{{ row.note }}</p>
             <div class="mobile-card__footer">
               <ElSelect
@@ -376,7 +361,7 @@ onMounted(() => {
         <ElFormItem label="参考链接" :error="fieldErrors.links">
           <div class="target-link-editor">
             <div v-for="(link, index) in form.links" :key="index" class="target-link-editor__row">
-              <ElInput v-model="link.url" maxlength="500" placeholder="链接地址（必填）" />
+              <ElInput v-model="link.url" maxlength="500" placeholder="https:// 或 http:// 网页地址（必填）" />
               <ElInput v-model="link.label" maxlength="100" placeholder="链接名称（可留空）" />
               <ElButton size="small" text type="danger" @click="removeLink(index)">删除</ElButton>
             </div>
@@ -426,13 +411,6 @@ onMounted(() => {
 }
 
 .target-note {
-  overflow-wrap: anywhere;
-}
-
-.target-links {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   overflow-wrap: anywhere;
 }
 

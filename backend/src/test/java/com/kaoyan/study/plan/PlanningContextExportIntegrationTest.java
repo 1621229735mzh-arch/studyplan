@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
-@SpringBootTest(properties={"app.preset-account.username=context-test", "app.preset-account.password=test-only-password",
+@SpringBootTest(properties={"app.preset-account.username=kaoyan", "app.preset-account.password=test-only-password",
         "app.review.automatic-reconciliation-enabled=false"})
 @AutoConfigureMockMvc
 @Transactional

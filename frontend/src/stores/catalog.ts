@@ -19,6 +19,7 @@ export const useCatalogStore = defineStore('catalog', () => {
   const error = ref<ApiError | null>(null)
 
   let loaded = false
+  let pending: Promise<void> | undefined
 
   /** 可选科目：默认只让选择启用中的科目。 */
   const enabledSubjects = computed(() => subjects.value.filter((subject) => subject.enabled))
@@ -43,9 +44,17 @@ export const useCatalogStore = defineStore('catalog', () => {
 
   /** 加载科目与单位；失败时记录错误但不抛断（表单可以提示先配置科目/单位）。 */
   async function load(force = false): Promise<void> {
-    if (loaded && !force) {
-      return
+    if (pending) {
+      if (!force) return pending
+      await pending
+      return load(true)
     }
+    if (loaded && !force) return
+    pending = fetchCatalog().finally(() => { pending = undefined })
+    return pending
+  }
+
+  async function fetchCatalog(): Promise<void> {
     loading.value = true
     error.value = null
     try {

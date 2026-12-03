@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.*;
 class ConfirmationActivityIntegrationTest {
     @DynamicPropertySource static void db(DynamicPropertyRegistry r) {MySqlTestSupport.registerDataSource(r);}
     @Autowired PlanImportService imports;
+    @Autowired DayLearningService dayLearning;
     @Autowired StudyRecordService records;
     @Autowired RecordArchiveService archive;
     @Autowired TaskService tasks;
@@ -53,40 +54,40 @@ class ConfirmationActivityIntegrationTest {
         imports.confirm(new PlanImportRequest(source,preview.previewToken()));
         task=tasks.list(subject,null,null).stream().filter(t->t.getTitle().equals("单词复习")).findFirst().orElseThrow().getId();
     }
-    DayLearningTaskView snapshot() {return records.dayTasks(date).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow();}
+    DayLearningTaskView snapshot() {return dayLearning.dayTasks(date).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow();}
     DayConfirmationRequest request(boolean complete) {return new DayConfirmationRequest(date,task,complete,snapshot().revision(),UUID.randomUUID().toString());}
     @Test void confirmCancelRetryAndNextDayAreIndependent() {
         var initialCounts=today.today(date).taskCounts();
         var initial=request(true);
-        var done=records.confirmDay(initial);
+        var done=dayLearning.confirmDay(initial);
         assertThat(done.completionPercent()).isEqualByComparingTo("100");
-        records.confirmDay(initial);
+        dayLearning.confirmDay(initial);
         assertThat(today.today(date).taskCounts()).isEqualTo(new com.kaoyan.study.today.dto.TodayTaskCounts(
                 initialCounts.completed()+1,initialCounts.inProgress(),initialCounts.remaining()-1));
         assertThat(records.list(date,date,task,null)).singleElement().satisfies(r->{assertThat(r.amount()).isNull();assertThat(r.durationMinutes()).isNull();assertThat(r.activityMode()).isEqualTo("CHECK_ONLY");});
         assertThat(tasks.progress(task).completedAmount()).isEqualByComparingTo("0");
-        assertThat(records.dayTasks(date.plusDays(1)).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow().completionPercent()).isEqualByComparingTo("0");
+        assertThat(dayLearning.dayTasks(date.plusDays(1)).stream().filter(t->t.id().equals(task)).findFirst().orElseThrow().completionPercent()).isEqualByComparingTo("0");
         var cancel=request(false);
-        records.confirmDay(cancel);records.confirmDay(cancel);
+        dayLearning.confirmDay(cancel);dayLearning.confirmDay(cancel);
         assertThat(today.today(date).taskCounts()).isEqualTo(initialCounts);
         assertThat(records.list(date,date,task,null)).isEmpty();
         assertThat(snapshot().completionPercent()).isEqualByComparingTo("0");
         assertThat(snapshot().revision()).isNotEqualTo(initial.revision());
-        assertThatThrownBy(()->records.confirmDay(initial)).isInstanceOf(BusinessException.class);
-        records.confirmDay(request(true));
-        assertThatThrownBy(()->records.confirmDay(cancel)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->dayLearning.confirmDay(initial)).isInstanceOf(BusinessException.class);
+        dayLearning.confirmDay(request(true));
+        assertThatThrownBy(()->dayLearning.confirmDay(cancel)).isInstanceOf(BusinessException.class);
     }
     @Test void concurrentConfirmationHasOnlyOneActiveRecord() throws Exception {
         var one=request(true);var two=request(true);
         try(var pool=Executors.newFixedThreadPool(2)) {
-            var a=pool.submit(()->records.confirmDay(one));var b=pool.submit(()->records.confirmDay(two));
+            var a=pool.submit(()->dayLearning.confirmDay(one));var b=pool.submit(()->dayLearning.confirmDay(two));
             assertThat(a.get(15,TimeUnit.SECONDS).completionPercent()).isEqualByComparingTo("100");
             assertThat(b.get(15,TimeUnit.SECONDS).completionPercent()).isEqualByComparingTo("100");
         }
         assertThat(records.list(date,date,task,null)).hasSize(1);
     }
     @Test void confirmationDoesNotPolluteQuantityTimeOrMissingTime() {
-        records.confirmDay(request(true));
+        dayLearning.confirmDay(request(true));
         var stats=archive.archive(date,date,subject,null).stats();
         assertThat(stats.amounts()).isEmpty();assertThat(stats.studyMinutes()).isNull();assertThat(stats.missingDurationRecords()).isZero();
         var section=today.today(date).sections().stream().filter(s->s.tasks().stream().anyMatch(t->t.id().equals(task))).findFirst().orElseThrow();
@@ -100,8 +101,8 @@ class ConfirmationActivityIntegrationTest {
     }
     @Test void otherWritePathsCannotInventLearningOrTime() {
         assertThatThrownBy(()->records.create(new StudyRecordCreateRequest(task,null,null,date,BigDecimal.ONE,0,null,null,UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(()->records.recordDayProgress(new DayProgressRequest(date,task,100,0,snapshot().revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
-        records.confirmDay(request(true));var record=records.list(date,date,task,null).getFirst();
+        assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date,task,100,0,snapshot().revision(),UUID.randomUUID().toString()))).isInstanceOf(BusinessException.class);
+        dayLearning.confirmDay(request(true));var record=records.list(date,date,task,null).getFirst();
         assertThatThrownBy(()->records.update(record.id(),new StudyRecordUpdateRequest(task,null,null,date,BigDecimal.ONE,5,null,null,record.version()))).isInstanceOf(BusinessException.class);
         var item=daily.list(date).stream().filter(t->t.taskId().equals(task)).findFirst().orElseThrow();
         assertThatThrownBy(()->daily.adjust(date,item.id(),new DailyItemAdjustRequest(null,item.version(),"虚构时间",1))).isInstanceOf(BusinessException.class);

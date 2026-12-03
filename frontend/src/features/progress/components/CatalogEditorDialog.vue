@@ -23,7 +23,11 @@ watch(() => props.modelValue, async open => {
   try {
     await catalog.load()
     if (id !== request) return
-    if (!props.course) { draft.value.subjectId = catalog.subjects[0]?.id ?? 0; draft.value.unitId = catalog.units[0]?.id ?? 0 }
+    if (!props.course) {
+      const branchSubject = props.direction === 'ACADEMIC' ? catalog.subjects.find(s => s.name === props.branch) : null
+      draft.value.subjectId = props.direction === 'ACADEMIC' ? branchSubject?.id ?? 0 : catalog.subjects[0]?.id ?? 0
+      draft.value.unitId = catalog.units[0]?.id ?? 0
+    }
     const value = await getTaskCandidates(); if (id === request) candidates.value = value
   } catch (caught) { if (id === request) error.value = toApiError(caught).message }
   finally { if (id === request) busy.value = false }

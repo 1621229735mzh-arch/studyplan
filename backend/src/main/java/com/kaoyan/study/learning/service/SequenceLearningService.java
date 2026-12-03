@@ -7,6 +7,7 @@ import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.learning.dto.StudyRecordView;
 import com.kaoyan.study.learning.entity.StudyRecord;
 import com.kaoyan.study.learning.mapper.StudyRecordMapper;
+import com.kaoyan.study.plan.mapper.TaskSequenceMapper.Definition;
 import com.kaoyan.study.plan.service.TaskSequenceService;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
@@ -29,8 +30,12 @@ public class SequenceLearningService {
         this.studyDay = studyDay;
     }
     public State state(Long taskId, LocalDate date) {
-        var definition=sequences.definition(taskId);
+        return state(sequences.definition(taskId), date);
+    }
+
+    State state(Definition definition, LocalDate date) {
         if (definition==null) return null;
+        Long taskId=definition.taskId();
         var rows=records.findAll(null,null,taskId,null);
         var done=completed(rows,null);
         var entries=sequences.items(taskId).stream().map(i -> new Entry(i.id(),i.itemKey(),i.title(),i.url(),done.contains(i.id()))).toList();

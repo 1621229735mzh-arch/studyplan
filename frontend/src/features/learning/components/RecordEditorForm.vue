@@ -29,7 +29,8 @@ import {
 
 import SequenceRecordItem from './SequenceRecordItem.vue'
 import LearningDurationInput from './LearningDurationInput.vue'
-import { canRecordMathDuration } from '../duration'
+import { canRecordStudyDuration } from '../duration'
+import { createRecordSubmission } from '../recordSubmission'
 import AmountUnit from '@/components/AmountUnit.vue'
 import { todayIso } from '@/composables/useFormat'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
@@ -94,17 +95,8 @@ const form = reactive<LearningRecordFormModel>(createEmptyModel())
 const fieldErrors = ref<Partial<Record<keyof LearningRecordFormModel, string>>>({})
 const formError = ref<string | null>(null)
 
-/** 幂等标识（对应后端 clientToken）：一次填写一个，重试复用；提交成功后由 reset() 重新生成。 */
-function newClientToken(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `token-${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
-const clientToken = ref(newClientToken())
+const submission = createRecordSubmission()
 const sequenceReady = ref(true)
-let submittedSignature: string | null = null
 
 const selectedTask = computed<LearningRecordTaskOption | null>(
   () => props.tasks.find((task) => task.id === form.taskId) ?? null
@@ -113,7 +105,7 @@ const selectedTask = computed<LearningRecordTaskOption | null>(
 /** 单位来自任务，只读展示。 */
 const unitName = computed(() => selectedTask.value?.unitName ?? props.units.find(unit => unit.id === form.unitId)?.name ?? null)
 const subjectName = computed(() => selectedTask.value?.subjectName ?? props.subjects.find(subject => subject.id === form.subjectId)?.name ?? null)
-const allowDuration = computed(() => canRecordMathDuration(subjectName.value, selectedTask.value?.activityMode))
+const allowDuration = computed(() => canRecordStudyDuration(subjectName.value, selectedTask.value?.activityMode))
 watch(allowDuration, allowed => { if (!allowed && props.mode === 'create') form.durationMinutes = null })
 
 const durationInput = ref<InstanceType<typeof LearningDurationInput> | null>(null)
@@ -169,10 +161,7 @@ function submit(): void {
     formError.value = '当前处于离线状态，第一版不支持离线提交。已填写的内容会保留，联网后可直接重试。'
     return
   }
-  const signature = JSON.stringify(model)
-  if (submittedSignature !== null && signature !== submittedSignature) clientToken.value = newClientToken()
-  submittedSignature = signature
-  emit('submit', { model, clientToken: clientToken.value })
+  emit('submit', submission.prepare(model))
 }
 
 /** 后端返回的字段错误（例如任务不存在）绑定回表单。 */
@@ -193,8 +182,7 @@ function reset(): void {
   Object.assign(form, createEmptyModel())
   fieldErrors.value = {}
   formError.value = null
-  clientToken.value = newClientToken()
-  submittedSignature = null
+  submission.reset()
 }
 
 /** 修改模式：用已有记录填充表单。 */

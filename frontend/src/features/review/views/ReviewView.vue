@@ -6,7 +6,7 @@ import { toApiError } from '@/api/http'
 import { masteryLabel, todayIso } from '@/composables/useFormat'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import { useCatalogStore } from '@/stores/catalog'
-import { addDays, dateLabel, monthDates, moveMonth, weekDates, weekStart, type PlanViewMode } from '@/features/plan/workspace'
+import { addDays, dateLabel, monthDates, moveMonth, weekDates, weekStart, calendarModes, type CalendarViewMode } from '@/composables/calendar'
 import { listReviewItems } from '../api'
 import { getReviewWorkspace, scheduleReview } from '../api/workspace'
 import type { ReviewItem } from '../types'
@@ -18,8 +18,7 @@ import ReviewTotals from '../components/ReviewTotals.vue'
 import AutoReviewBooks from '../components/AutoReviewBooks.vue'
 
 const route = useRoute(); const catalog = useCatalogStore(); const { online } = useOnlineStatus()
-const mode = ref<PlanViewMode>('overall')
-const modes: { key: PlanViewMode; label: string }[] = [{ key: 'overall', label: '整体' }, { key: 'month', label: '月' }, { key: 'week', label: '周' }, { key: 'day', label: '日' }]
+const mode = ref<CalendarViewMode>('overall')
 const selected = ref(todayIso()); const subjectId = ref<number>()
 const data = ref<ReviewWorkspace | null>(null); const items = ref<ReviewItem[]>([])
 const loading = ref(false); const writing = ref(false); const error = ref('')
@@ -80,7 +79,7 @@ onBeforeUnmount(() => { request++ })
       <div class="plan-actions"><ElButton :disabled="!online || loading || writing" @click="library = 'items'">复习内容库</ElButton><ElButton type="primary" :disabled="!online || loading || writing || !data" @click="openEditor()">＋ 添加安排</ElButton></div>
     </header>
     <div class="plan-navigation">
-      <nav aria-label="复习时间视图"><button v-for="view in modes" :key="view.key" :class="{ selected: mode === view.key }" :aria-current="mode === view.key ? 'page' : undefined" @click="mode = view.key">{{ view.label }}</button></nav>
+      <nav aria-label="复习时间视图"><button v-for="view in calendarModes" :key="view.key" :class="{ selected: mode === view.key }" :aria-current="mode === view.key ? 'page' : undefined" @click="mode = view.key">{{ view.label }}</button></nav>
       <ElSelect v-model="subjectId" clearable placeholder="全部科目" aria-label="筛选复习科目" class="subject-filter" :disabled="writing"><ElOption v-for="subject in catalog.subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></ElSelect>
     </div>
     <AutoReviewBooks :online="online" :subject-id="subjectId" :workspace="data" @changed="load" @schedule="openEditor" />
@@ -128,5 +127,5 @@ onBeforeUnmount(() => { request++ })
     <ElDialog :model-value="library !== null" :title="library === 'items' ? '复习内容库' : '待安排与日期建议'" width="min(1100px, calc(100vw - 24px))" destroy-on-close @update:model-value="library = null" @closed="load"><ReviewItemPanel v-if="library === 'items'" /><SuggestionPanel v-if="library === 'suggestions'" /></ElDialog>
   </div>
 </template>
-<style scoped src="@/features/plan/workspace.css"></style>
+<style scoped src="@/styles/calendar-workspace.css"></style>
 <style scoped>.plan-footer a { color:var(--kaoyan-primary); font-size:12px; text-decoration:none; margin:0 12px; }</style>

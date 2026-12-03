@@ -2,8 +2,13 @@ import { get, post, put } from '@/api/http'
 import type { DailyPlanItemView } from '../types'
 import type { ImportPreview, PlanWorkspace, QuickDayRequest } from '../workspace'
 
-export function getWorkspace(subjectId?: number): Promise<PlanWorkspace> {
-  return get('/plan/workspace', { params: { subjectId } })
+export interface WorkspaceDateRange {
+  startDate: string
+  endDate: string
+}
+
+export function getWorkspace(subjectId?: number, range?: WorkspaceDateRange): Promise<PlanWorkspace> {
+  return get('/plan/workspace', { params: { subjectId, ...range } })
 }
 export function quickAddDay(date: string, payload: QuickDayRequest): Promise<DailyPlanItemView[]> {
   return post(`/plan/days/${date}/quick-items`, payload)

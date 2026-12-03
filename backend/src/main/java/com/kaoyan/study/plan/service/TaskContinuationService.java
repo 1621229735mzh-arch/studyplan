@@ -15,7 +15,8 @@ public class TaskContinuationService {
             String unitName,Long taskVersion,Long planVersion,boolean referenceDaysOnly,LocalDate availableFrom) {}
     private final TaskContinuationMapper mapper;
     public TaskContinuationService(TaskContinuationMapper mapper) { this.mapper=mapper; }
-    public List<Definition> all() { return mapper.all(); }
+    public List<Definition> all() { return mapper.definitions(null); }
+    public List<Definition> forStream(long streamId) { return mapper.definitions(streamId); }
     public Long streamId(Long taskId) { return taskId==null ? null : mapper.streamId(taskId); }
     @Transactional(propagation=Propagation.MANDATORY)
     public void lockForTasks(Long... taskIds) {

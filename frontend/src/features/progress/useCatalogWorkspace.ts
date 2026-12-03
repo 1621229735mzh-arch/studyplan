@@ -21,6 +21,7 @@ export function useCatalogWorkspace() {
   const readonly = ref(!online.value)
   const syncedAt = ref('')
   let request = 0
+  let disposed = false
   let controller: AbortController | null = null
   async function snapshot(value: CatalogLibrary, id: number) {
     const summary: CatalogSummary = { revision: value.revision, cumulative: value.cumulative, activities: value.activities, reviews: value.reviews, branchReviews: value.branchReviews, courses: value.courses.map(({ nodes: _nodes, completedProblemNumbers: _numbers, ...course }) => course) }
@@ -51,6 +52,7 @@ export function useCatalogWorkspace() {
   }
   async function reload() {
     const id = ++request
+    const username = session.username
     controller?.abort()
     library.value = null; error.value = ''; notice.value = ''; syncedAt.value = ''
     readonly.value = !online.value
@@ -59,7 +61,7 @@ export function useCatalogWorkspace() {
       if (!online.value) { await cached(id); return }
       controller = new AbortController()
       const value = await getCatalog(controller.signal)
-      if (id !== request) return
+      if (id !== request || session.username !== username) return
       library.value = value
       await snapshot(value, id)
     } catch (caught) {
@@ -70,11 +72,12 @@ export function useCatalogWorkspace() {
     } finally { if (id === request) loading.value = false }
   }
   async function accept(value: CatalogLibrary) {
+    if (disposed) return
     const id = ++request; controller?.abort(); library.value = value; loading.value = false; error.value = ''; notice.value = ''; readonly.value = !online.value
     await snapshot(value, id)
   }
   watch(online, () => { void reload() })
   onMounted(() => { void reload() })
-  onBeforeUnmount(() => { ++request; controller?.abort() })
+  onBeforeUnmount(() => { disposed = true; ++request; controller?.abort() })
   return { library, loading, error, notice, readonly, syncedAt, online, reload, accept }
 }

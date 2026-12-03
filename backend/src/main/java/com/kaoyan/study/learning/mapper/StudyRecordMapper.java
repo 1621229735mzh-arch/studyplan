@@ -6,18 +6,15 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
-/** 学习记录数据访问。所有查询都排除软删除记录。 */
+/** 学习记录数据访问。业务查询排除软删除记录；令牌查重包含已删除记录。 */
 @Mapper
 public interface StudyRecordMapper {
-    /** Batch retry validation includes revoked child tokens. */
-    StudyRecord findByClientTokenIncludingDeleted(@Param("clientToken") String clientToken);
-    @org.apache.ibatis.annotations.Select("SELECT COUNT(*) FROM study_record WHERE task_id=#{taskId} AND record_date=#{date} AND deleted_at IS NULL AND activity_completed=TRUE")
-    int completedActivities(@Param("taskId") Long taskId,@Param("date") LocalDate date);
+    record DayActivity(Long taskId, boolean completed, String history) {}
 
-    @org.apache.ibatis.annotations.Select("SELECT CONCAT(COUNT(*),':',COALESCE(MAX(id),0),':',COALESCE(SUM(version),0)) FROM study_record WHERE task_id=#{taskId} AND record_date=#{date}")
-    String confirmationHistory(@Param("taskId") Long taskId,@Param("date") LocalDate date);
+    List<DayActivity> dayActivities(@Param("date") LocalDate date, @Param("taskIds") Collection<Long> taskIds);
 
     List<StudyRecordView> findAll(@Param("from") LocalDate from,
                                   @Param("to") LocalDate to,

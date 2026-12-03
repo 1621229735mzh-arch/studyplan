@@ -1,10 +1,12 @@
 package com.kaoyan.study.today;
 
+import com.kaoyan.study.settings.service.StudyDay;
 import com.kaoyan.study.support.HttpTestClient;
 import com.kaoyan.study.support.MySqlTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -27,6 +29,8 @@ class StudyFlowApiIntegrationTest {
 
     @LocalServerPort
     private int port;
+    @Autowired
+    private StudyDay studyDay;
 
     private HttpTestClient client;
 
@@ -63,7 +67,7 @@ class StudyFlowApiIntegrationTest {
                 {"subjectId":%d,"title":"接口任务-%s","unitId":%d,"plannedAmount":3}"""
                         .formatted(subjectId, suffix, unitId));
 
-        String today = LocalDate.now().toString();
+        String today = studyDay.today().toString();
 
         // 今日安排
         HttpTestClient.Response planned = client.post("/api/plan/days/" + today + "/items",
@@ -124,6 +128,7 @@ class StudyFlowApiIntegrationTest {
     @Test
     void reviewCreationOverHttpRequiresLearnedSource() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
+        LocalDate today = studyDay.today();
         long subjectId = createId("/api/settings/subjects", """
                 {"name":"复习接口-%s","enabled":true}""".formatted(suffix));
         long unitId = createId("/api/settings/units", """
@@ -135,7 +140,7 @@ class StudyFlowApiIntegrationTest {
 
         long recordId = createId("/api/learning/records", """
                 {"subjectId":%d,"unitId":%d,"recordDate":"%s","amount":1,"durationMinutes":20,"content":"已学知识"}
-                """.formatted(subjectId, unitId, LocalDate.now()));
+                """.formatted(subjectId, unitId, today));
         var review = client.post("/api/review/items", """
                 {"sourceRecordId":%d,"title":"已学知识","estimatedMinutes":10}""".formatted(recordId), csrf());
         assertThat(review.status()).as(review.body()).isEqualTo(201);
@@ -145,7 +150,7 @@ class StudyFlowApiIntegrationTest {
         long taskId = createId("/api/plan/tasks", """
                 {"subjectId":%d,"unitId":%d,"title":"已学任务","plannedAmount":2}""".formatted(subjectId, unitId));
         createId("/api/learning/records", """
-                {"taskId":%d,"recordDate":"%s","amount":1,"durationMinutes":20}""".formatted(taskId, LocalDate.now()));
+                {"taskId":%d,"recordDate":"%s","amount":1,"durationMinutes":20}""".formatted(taskId, today));
         var taskReview = client.post("/api/review/items", """
                 {"taskId":%d,"estimatedMinutes":10}""".formatted(taskId), csrf());
         assertThat(taskReview.status()).as(taskReview.body()).isEqualTo(201);

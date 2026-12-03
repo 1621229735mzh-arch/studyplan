@@ -1,6 +1,7 @@
 package com.kaoyan.study.today;
 import com.kaoyan.study.common.exception.ConflictException;
 import com.kaoyan.study.learning.dto.*;
+import com.kaoyan.study.learning.service.DayLearningService;
 import com.kaoyan.study.learning.service.StudyRecordService;
 import com.kaoyan.study.plan.dto.*;
 import com.kaoyan.study.plan.entity.*;
@@ -24,13 +25,16 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 @SpringBootTest
 class TodayChecklistIntegrationTest {
+ @Autowired DayLearningService dayLearning;
  @Autowired StudyRecordService learning;
  @Autowired TaskService tasks;
  @Autowired DailyPlanService plans;
  @Autowired ReviewService reviews;
  @Autowired StudySettingsService settings;
+ @Autowired StudyDay studyDay;
  @Autowired SubjectService subjects;
  @Autowired StudyUnitService units;
+ @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
  @Autowired TodayService today;
  Task task; LocalDate date;
  @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
@@ -46,8 +50,8 @@ class TodayChecklistIntegrationTest {
   date = LocalDate.of(2040,1,1).plusDays(ThreadLocalRandom.current().nextInt(100000));
   plans.addItem(date, new DailyItemCreateRequest(task.getId(), BigDecimal.TEN, null, 100));
  }
- DayLearningTaskView snapshot() { return learning.dayTasks(date).stream().filter(x -> x.id().equals(task.getId())).findFirst().orElseThrow(); }
- StudyRecordView save(int percent, int minutes) { return learning.recordDayProgress(new DayProgressRequest(date, task.getId(), percent, minutes, snapshot().revision(), UUID.randomUUID().toString())); }
+ DayLearningTaskView snapshot() { return dayLearning.dayTasks(date).stream().filter(x -> x.id().equals(task.getId())).findFirst().orElseThrow(); }
+ StudyRecordView save(int percent, int minutes) { return dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), percent, minutes, snapshot().revision(), UUID.randomUUID().toString())); }
  TodaySubjectSection section() { return today.today(date).sections().stream().filter(x -> x.name().startsWith("今日测试-")).findFirst().orElseThrow(); }
  @Test void taskCountsFollowRecordsWithoutCountingDuplicatePlansOrUnplannedRecords() {
   var initial=today.today(date).taskCounts();
@@ -83,22 +87,53 @@ class TodayChecklistIntegrationTest {
  }
  @Test void retryIsIdempotentWithOldRevision() {
   var req = new DayProgressRequest(date, task.getId(),30,20,snapshot().revision(),UUID.randomUUID().toString());
-  var one=learning.recordDayProgress(req);
-  assertThat(learning.recordDayProgress(req).id()).isEqualTo(one.id());
+  var one=dayLearning.recordDayProgress(req);
+  assertThat(dayLearning.recordDayProgress(req).id()).isEqualTo(one.id());
   assertThat(section().actualMinutes()).isEqualTo(20);
+ }
+ @Test void progressTokenBelongsToItsOriginalInputAndEntryPoint() {
+  String token = UUID.randomUUID().toString();
+  String revision = snapshot().revision();
+  var first = dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), 30, 20, revision, token));
+  var equivalent = new DayProgressRequest(date, task.getId(), new BigDecimal("30.00"), 20,
+          snapshot().revision(), token, null, null, null, null);
+  assertThat(dayLearning.recordDayProgress(equivalent).id()).isEqualTo(first.id());
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), 60, 20, revision, token)))
+          .isInstanceOf(ConflictException.class);
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), 30, 20,
+          revision, token, null, "改动备注"))).isInstanceOf(ConflictException.class);
+  var sameDerivedRecord = new StudyRecordCreateRequest(task.getId(), null, null, date, new BigDecimal("3"),
+          20, null, null, token);
+  assertThatThrownBy(() -> learning.create(sameDerivedRecord)).isInstanceOf(ConflictException.class);
+  String directToken = UUID.randomUUID().toString();
+  learning.create(new StudyRecordCreateRequest(task.getId(), null, null, date, BigDecimal.ONE, 5, null, null, directToken));
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), 40, 5, revision, directToken)))
+          .isInstanceOf(ConflictException.class);
+  assertThat(snapshot().completedAmount()).isEqualByComparingTo("4");
+  assertThat(section().actualMinutes()).isEqualTo(25);
+ }
+ @Test void historicalProgressCanStillBeRetriedButRejectsChangedTimeAndRevokedTokens() {
+  var request = new DayProgressRequest(date, task.getId(), 30, 20, snapshot().revision(), UUID.randomUUID().toString());
+  var first = dayLearning.recordDayProgress(request);
+  jdbc.update("UPDATE study_record SET submission_signature=NULL WHERE id=?", first.id());
+  assertThat(dayLearning.recordDayProgress(request).id()).isEqualTo(first.id());
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date, task.getId(), 30, 5,
+          request.revision(), request.clientToken()))).isInstanceOf(ConflictException.class);
+  learning.delete(first.id(), first.version());
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(request)).isInstanceOf(ConflictException.class);
  }
  @Test void recordAndPlanEditsRejectStaleSnapshotsAndDeletionRecalculates() {
   var old=snapshot(); var record=save(30,20);
-  assertThatThrownBy(() -> learning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,old.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,old.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
   var beforeEdit=snapshot();
   learning.update(record.id(),new StudyRecordUpdateRequest(task.getId(),null,null,date,new BigDecimal("4"),35,null,null,record.version()));
   assertThat(snapshot().completionPercent()).isEqualByComparingTo("40");
   assertThat(section().actualMinutes()).isEqualTo(35);
-  assertThatThrownBy(() -> learning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,beforeEdit.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,beforeEdit.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
   var beforePlan=snapshot();var plan=plans.list(date).getFirst();
   plans.adjust(date,plan.id(),new DailyItemAdjustRequest(new BigDecimal("20"),plan.version(),"增加",200));
   assertThat(snapshot().remainingMinutes()).isEqualByComparingTo("160");
-  assertThatThrownBy(() -> learning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,beforePlan.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
+  assertThatThrownBy(() -> dayLearning.recordDayProgress(new DayProgressRequest(date,task.getId(),50,10,beforePlan.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
   learning.delete(record.id(),learning.get(record.id()).version());
   assertThat(snapshot().completionPercent()).isEqualByComparingTo("0");
   assertThat(section().actualMinutes()).isZero();
@@ -106,7 +141,7 @@ class TodayChecklistIntegrationTest {
  @Test void simultaneousSubmissionsDoNotDoubleCompletion() throws Exception {
   var revision=snapshot().revision();var gate=new CyclicBarrier(2);
   try(var executor=Executors.newFixedThreadPool(2)) {
-   Callable<String> action=()-> {gate.await(5,TimeUnit.SECONDS);try{learning.recordDayProgress(new DayProgressRequest(date,task.getId(),30,20,revision,UUID.randomUUID().toString()));return "saved";}catch(ConflictException e){return "stale";}};
+   Callable<String> action=()-> {gate.await(5,TimeUnit.SECONDS);try{dayLearning.recordDayProgress(new DayProgressRequest(date,task.getId(),30,20,revision,UUID.randomUUID().toString()));return "saved";}catch(ConflictException e){return "stale";}};
    var a=executor.submit(action);var b=executor.submit(action);
    assertThat(List.of(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS))).containsExactlyInAnyOrder("saved","stale");
   }
@@ -128,7 +163,7 @@ class TodayChecklistIntegrationTest {
   assertThat(snapshot().completionPercent()).isEqualByComparingTo("50");
  }
  @Test void reviewPartialAndCompleteRetainHistoryWithoutIncreasingFirstLearning() {
-  learning.create(new StudyRecordCreateRequest(task.getId(),null,null,LocalDate.now().minusDays(1),BigDecimal.ONE,10,null,null,null));
+  learning.create(new StudyRecordCreateRequest(task.getId(),null,null,studyDay.today().minusDays(1),BigDecimal.ONE,10,null,null,null));
   var item=reviews.addToReview(new ReviewItemCreateRequest(task.getId(),null,null,40,null));
   var config=settings.get();settings.update(new StudySettingsRequest(null,120,60,ReviewPhase.MAIN,1,3,7,config.getVersion()));
   reviews.confirm(new ReviewConfirmRequest(date,List.of(new ReviewConfirmRequest.Item(item.getId(),40))));
@@ -159,17 +194,17 @@ class TodayChecklistIntegrationTest {
   try (var factory=jakarta.validation.Validation.buildDefaultValidatorFactory()) {
    assertThat(factory.getValidator().validate(request)).isEmpty();
   }
-  var record=learning.recordDayProgress(request);
+  var record=dayLearning.recordDayProgress(request);
   assertThat(record.durationMinutes()).isNull();
   assertThat(record.amount()).isEqualByComparingTo("4");
-  assertThat(learning.recordDayProgress(request).id()).isEqualTo(record.id());
+  assertThat(dayLearning.recordDayProgress(request).id()).isEqualTo(record.id());
   assertThat(snapshot().completionPercent()).isEqualByComparingTo("40");
-  assertThatThrownBy(()->learning.recordDayProgress(new DayProgressRequest(date,task.getId(),70,null,before.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
+  assertThatThrownBy(()->dayLearning.recordDayProgress(new DayProgressRequest(date,task.getId(),70,null,before.revision(),UUID.randomUUID().toString()))).isInstanceOf(ConflictException.class);
   learning.delete(record.id(),record.version());
   assertThat(snapshot().completionPercent()).isEqualByComparingTo("0");
  }
  @Test void manualReviewWithoutBudgetOrTimeStillRequiresMasteryAndDoesNotAddLearningQuantity() {
-  learning.create(new StudyRecordCreateRequest(task.getId(),null,null,LocalDate.now(),BigDecimal.ONE,null,null,null,null));
+  learning.create(new StudyRecordCreateRequest(task.getId(),null,null,studyDay.today(),BigDecimal.ONE,null,null,null,null));
   var item=reviews.addToReview(new ReviewItemCreateRequest(task.getId(),null,null,null,null));
   var config=settings.get();settings.update(new StudySettingsRequest(null,null,null,ReviewPhase.MAIN,1,3,7,config.getVersion()));
   var confirmation=new ReviewConfirmRequest(date,List.of(new ReviewConfirmRequest.Item(item.getId(),null)),true);
