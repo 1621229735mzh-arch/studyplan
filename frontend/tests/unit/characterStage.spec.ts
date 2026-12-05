@@ -109,6 +109,42 @@ describe('动态立绘与随机切换', () => {
     wrapper.unmount()
     expect(instances[2].dispose).toHaveBeenCalledOnce()
   })
+  it('切换剪影复用当前播放器和场景，换人和重新挂载后记住选择', async () => {
+    const key = 'kaoyan.characterSilhouette'
+    localStorage.removeItem(key)
+    const wrapper = await mountStage()
+    const toggle = wrapper.get<HTMLButtonElement>('.character-stage__silhouette')
+    const portraitId = wrapper.attributes('data-portrait-id')
+    const sceneId = wrapper.attributes('data-scene-id')
+    instances[0].loaded()
+    await flushPromises()
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.classes()).toContain('character-stage--silhouette')
+    expect(wrapper.attributes('data-portrait-id')).toBe(portraitId)
+    expect(wrapper.attributes('data-scene-id')).toBe(sceneId)
+    expect(instances).toHaveLength(1)
+    expect(instances[0].dispose).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="character-player"]').trigger('click')
+    expect(instances[0].animationState.setAnimation).toHaveBeenCalledWith(0, 'motion', false)
+
+    await wrapper.get('.character-stage__next').trigger('click')
+    await flushPromises()
+    expect(wrapper.attributes('data-portrait-id')).not.toBe(portraitId)
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    wrapper.unmount()
+
+    const reopened = await mountStage()
+    const reopenedToggle = reopened.get('.character-stage__silhouette')
+    expect(reopenedToggle.attributes('aria-pressed')).toBe('true')
+    await reopenedToggle.trigger('click')
+    expect(reopened.classes()).not.toContain('character-stage--silhouette')
+    expect(localStorage.getItem(key)).toBe('0')
+    reopened.unmount()
+    localStorage.removeItem(key)
+  })
   it('五秒触发动作，完成后回到待机；不可见暂停，恢复可见重新计时', async () => {
     const wrapper = await mountStage()
     const player = instances[0]

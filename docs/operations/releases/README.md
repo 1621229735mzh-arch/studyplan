@@ -1,5 +1,7 @@
 # 发布记录
 
+- [人物剪影模式（2026-12-05，前端发布及页面验收完成）](portrait-silhouette-release-20261205.md)
+
 - [四科期末复习接续（2026-12-03，正式发布完成）](finals-carry-release-20261203.md)
 
 - [计划与今日性能优化、侧栏计时及 V30（2026-12-03，正式发布完成）](performance-batch1-release-20261203.md)

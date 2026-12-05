@@ -19,6 +19,21 @@ const ready = ref(false)
 const loading = ref(true)
 const failed = ref(false)
 const paused = ref(false)
+const silhouettePreferenceKey = 'kaoyan.characterSilhouette'
+const silhouette = ref(false)
+try {
+  silhouette.value = window.localStorage.getItem(silhouettePreferenceKey) === '1'
+} catch {
+  // The toggle also works when browser storage is unavailable.
+}
+function toggleSilhouette() {
+  silhouette.value = !silhouette.value
+  try {
+    window.localStorage.setItem(silhouettePreferenceKey, silhouette.value ? '1' : '0')
+  } catch {
+    // Keep the current display preference for this mounted stage.
+  }
+}
 const motionCount = ref(0)
 const animationName = ref('loading')
 const label = computed(() => portrait.value ? [portrait.value.character, portrait.value.costume, portrait.value.variant].filter(Boolean).join(' · ') : '人物立绘')
@@ -201,7 +216,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="character-stage" aria-label="人物立绘展示区" :data-portrait-id="portrait?.id" :data-scene-id="backdrop.id">
+  <aside class="character-stage" :class="{ 'character-stage--silhouette': silhouette }" aria-label="人物立绘展示区"
+    :data-portrait-id="portrait?.id" :data-scene-id="backdrop.id">
     <Transition name="scene-fade">
       <img :key="backdropSrc" :src="backdropSrc" alt="" class="character-stage__bg" aria-hidden="true" @error="onBackdropError" />
     </Transition>
@@ -245,6 +261,7 @@ onBeforeUnmount(() => {
       <i v-for="n in 7" :key="n" class="dust-mote" :class="`dust-mote--${n}`" />
     </div>
     <p v-if="loading || failed" class="character-stage__message" role="status">{{ failed ? '立绘暂时无法显示，请点击下方铭牌重试' : '正在载入立绘…' }}</p>
+    <button type="button" class="character-stage__silhouette" :aria-pressed="silhouette" @click="toggleSilhouette">剪影</button>
     <button type="button" class="character-stage__caption character-stage__next" aria-label="点击人物铭牌切换下一位立绘" title="点击切换下一位立绘" @click="requestPortrait(true)">
       <span class="character-stage__en">{{ pageTitle }} · CHARACTER</span>
       <strong>{{ label }}</strong>
@@ -351,6 +368,39 @@ onBeforeUnmount(() => {
   right: 15.2%;
   z-index: 1;
 }
+
+.character-stage--silhouette .character-stage__figure {
+  background: radial-gradient(ellipse 65% 44% at 50% 48%, rgba(233, 177, 96, 0.42), transparent);
+}
+
+.character-stage--silhouette .character-stage__player :deep(canvas) {
+  filter: brightness(0) drop-shadow(0 0 1.5px rgba(255, 221, 160, 0.9)) drop-shadow(0 0 8px rgba(229, 168, 84, 0.55));
+}
+
+.character-stage__silhouette {
+  position: absolute;
+  top: calc((100% - 84px) * 0.104 + 10px);
+  right: calc(15.2% + 10px);
+  z-index: 3;
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid #a2814d;
+  border-radius: 4px;
+  background: #241b13;
+  color: #f0dfbf;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.character-stage__silhouette[aria-pressed='true'] {
+  border-color: #f0d39a;
+  background: #ddbe83;
+  color: #21180e;
+}
+
+.character-stage__silhouette:hover { filter: brightness(1.14); }
+.character-stage__silhouette:focus-visible { outline: 2px solid #f0d39a; outline-offset: 2px; }
 
 @keyframes kaoyanGalleryLampBreath {
   0%,
